@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reckingen 27 – Familienlager im Goms</title>
+<meta name="description" content="Eine Woche Familienlager in Reckingen im Goms: Lagerfeuer, Badi, Wandern, Fussball. Kosten berechnen und gleich anmelden.">
+<meta property="og:title" content="Reckingen 27 – Familienlager im Goms">
+<meta property="og:description" content="Eine Woche für Gross und Klein. Kosten berechnen und gleich anmelden.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://adbstyle.github.io/reckingen/">
+<meta property="og:image" content="https://adbstyle.github.io/reckingen/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="theme-color" content="#2E5A45">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M2 28 L11 12 L16 19 L21 9 L30 28 Z' fill='%232E5A45'/%3E%3Cpath d='M18.5 14 L21 9 L23.6 14.2 Z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preload" as="image" type="image/avif" href="fotos/wandern-grat-960.avif" imagesrcset="fotos/wandern-grat-480.avif 480w, fotos/wandern-grat-960.avif 960w, fotos/wandern-grat-1600.avif 1600w" imagesizes="100vw" fetchpriority="high">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<a class="skip" href="#anmeldung-h">Direkt zur Anmeldung</a>
+
+<header class="hero">
+  <picture class="hero__photo">
+    <source type="image/avif" srcset="fotos/wandern-grat-480.avif 480w, fotos/wandern-grat-960.avif 960w, fotos/wandern-grat-1600.avif 1600w" sizes="100vw">
+    <source type="image/webp" srcset="fotos/wandern-grat-480.webp 480w, fotos/wandern-grat-960.webp 960w, fotos/wandern-grat-1600.webp 1600w" sizes="100vw">
+    <img src="fotos/wandern-grat-960.jpg" width="1600" height="1203" alt="Wandergruppe auf einem Grat über dem Goms" fetchpriority="high" decoding="async">
+  </picture>
+  <div class="wrap hero__content">
+    <p class="hero__when"><span id="datum">31. Juli bis 7. August 2027</span> <span id="provisorisch" class="tag" hidden>Datum provisorisch</span></p>
+    <h1 class="hero__title" id="titel">Reckingen 27</h1>
+    <p class="hero__lede">Eine Woche Familienlager im Goms. Lagerfeuer, Badi, Fussball, Wandern und viel Zeit miteinander, für Gross und Klein.</p>
+    <div class="hero__actions">
+      <a class="btn btn--primary" href="#anmeldung" id="heroAnmelden">Anmelden</a>
+      <a class="btn btn--ghost" href="#belegung">Freie Plätze</a>
+    </div>
+    <p class="hero__beds" id="heroBeds"></p>
+  </div>
+  <svg class="ridge" viewBox="0 0 1200 160" preserveAspectRatio="none" aria-hidden="true">
+    <path class="ridge__front" d="M0 160 L0 120 L90 104 L180 118 L280 92 L370 112 L470 96 L560 120 L650 100 L760 116 L850 98 L950 118 L1050 102 L1130 114 L1200 106 L1200 160 Z"/>
+  </svg>
+</header>
+
+<main>
+
+  <section class="section section--tight" id="eindruecke" aria-labelledby="eindruecke-h">
+    <div class="wrap wrap--wide">
+      <h2 id="eindruecke-h">So war es die letzten Jahre</h2>
+      <div class="mosaic" id="mosaic"></div>
+    </div>
+  </section>
+
+  <section class="section" id="woche" aria-labelledby="woche-h">
+    <div class="wrap wrap--wide">
+      <h2 id="woche-h">Was wir machen</h2>
+      <p class="intro">Ein fixes Programm gibt es nicht. Wer will, macht mit, wer nicht will, liegt in der Wiese. Das Lagerhaus steht gleich neben Sportplatz, Minigolf und Badi.</p>
+      <ul class="doings" id="doings"></ul>
+    </div>
+  </section>
+
+  <section class="section" id="belegung" aria-labelledby="belegung-h">
+    <div class="wrap">
+      <h2 id="belegung-h">Wie viel Platz hat es noch?</h2>
+      <p class="intro">Das Haus hat <span id="plaetzeText">45</span> Schlafplätze. Nicht alle bleiben die ganze Woche, darum zählen wir pro Nacht. Zimmer verteilen wir vor Ort gemeinsam.</p>
+      <ol class="nights" id="nights"></ol>
+      <p class="fine" id="belegungStand">Belegung wird geladen …</p>
+    </div>
+  </section>
+
+  <section class="section section--form" id="anmeldung" aria-labelledby="anmeldung-h">
+    <div class="wrap">
+      <h2 id="anmeldung-h" tabindex="-1">Anmelden</h2>
+      <p class="intro" id="deadline" hidden></p>
+      <p class="intro" id="formIntro">Eine Anmeldung pro Familie oder Gruppe.</p>
+      <div id="formSlot" class="form-slot">
+        <div class="fallback" data-notfall>
+          <p>Die Anmeldung lädt gerade nicht. Meldet euch bitte per Mail bei Lisa Anrig (<a href="mailto:lisa.anrig@proton.me?subject=Anmeldung%20Reckingen%2027">lisa.anrig@proton.me</a>) oder im WhatsApp-Gruppenchat: wer kommt mit, Alter, Anreise und Abreise.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="haus" aria-labelledby="haus-h">
+    <div class="wrap wrap--wide">
+      <h2 id="haus-h">Das Lagerhaus</h2>
+      <div class="haus">
+        <div class="haus__text">
+          <p class="intro">Ein Holzhaus mit 45 Schlafplätzen in 2er-, 4er- und 5er-Zimmern. Wer leicht schläft, nimmt Ohropax mit.</p>
+          <dl class="facts">
+            <div><dt>Zimmer</dt><dd>12 Zimmer, davon 2 mit eigener Dusche und WC</dd></div>
+            <div><dt>Bad</dt><dd>2 Waschräume mit je 3 Duschen und 3 WC, ein rollstuhlgängiges Bad</dd></div>
+            <div><dt>Gemeinsam</dt><dd>Grosse Küche, Speisesaal für 50 Personen, Aufenthaltsraum</dd></div>
+            <div><dt>Draussen</dt><dd>Sportplatz, Minigolf und Badi direkt vor der Tür</dd></div>
+          </dl>
+        </div>
+        <div class="gallery" id="gallery"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--contact" id="kontakt" aria-labelledby="kontakt-h">
+    <div class="wrap">
+      <h2 id="kontakt-h">Fragen?</h2>
+      <p class="intro">Schreibt uns, wie es euch am einfachsten ist.</p>
+      <div class="contacts" id="contacts"></div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <p>Familienlager Reckingen, Goms VS. Organisiert von Freunden für Freunde.</p>
+  </div>
+</footer>
+
+<dialog class="lightbox" id="lightbox" aria-label="Foto gross">
+  <figure class="lightbox__fig">
+    <picture id="lbPicture"></picture>
+    <figcaption id="lbCaption" aria-live="polite"></figcaption>
+  </figure>
+  <button type="button" class="lightbox__btn lightbox__close" id="lbClose" aria-label="Schliessen">×</button>
+  <button type="button" class="lightbox__btn lightbox__prev" id="lbPrev" aria-label="Vorheriges Foto">‹</button>
+  <button type="button" class="lightbox__btn lightbox__next" id="lbNext" aria-label="Nächstes Foto">›</button>
+</dialog>
+
+<script src="config.js"></script>
+<script src="fotos/fotos.js"></script>
+<script src="lager.js"></script>
+<script src="app.js"></script>
+<script src="anmeldung.js"></script>
+</body>
+</html>

@@ -1,0 +1,69 @@
+/* Team-Ansicht: ruhig, dicht, zum Arbeiten. Baut auf style.css auf. */
+
+.team { background: var(--bg); }
+.t-wrap { width: min(100% - 2.5rem, 68rem); margin-inline: auto; }
+
+.t-head { background: var(--pine-deep); color: #fff; padding: 1.5rem 0 1.75rem; }
+.t-head a { color: #fff; }
+.t-head__ort { margin: 0 0 0.75rem; font-size: var(--step--1); }
+.t-head h1 { font-size: var(--step-3); }
+.t-head__modus { margin: 0.6rem 0 0; color: rgb(255 255 255 / 0.8); font-size: var(--step--1); max-width: 70ch; }
+
+#tMain { padding: 2rem 0 4rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.5rem; }
+.t-laden, .t-leer { color: var(--muted); }
+
+.t-kz { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.75rem; }
+.t-kz__item { background: #fff; border-radius: var(--radius-m); padding: 1rem 1.1rem; display: grid; gap: 0.1rem; }
+.t-kz__item strong { font-family: var(--display); font-size: var(--step-2); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.t-kz__item span { color: var(--muted); font-size: var(--step--1); }
+.t-kz__item.is-warn { background: #FFF6DF; }
+
+.t-sec h2 { font-size: var(--step-2); margin-bottom: 0.9rem; }
+
+.t-scroll { overflow-x: auto; }
+.t-table { border-collapse: collapse; width: 100%; background: #fff; border-radius: var(--radius-m); overflow: hidden; font-variant-numeric: tabular-nums; }
+.t-table th, .t-table td { padding: 0.55rem 0.8rem; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.t-table thead th { font-size: var(--step--1); color: var(--muted); font-weight: 600; background: #F8FAF9; }
+.t-table tbody tr:last-child > * { border-bottom: 0; }
+.t-num-strong { font-weight: 700; }
+.t-table tr.is-low { background: #FFF8E6; }
+.t-table tr.is-full { background: #EEEAF8; }
+.t-table tr.is-over { background: #FDE7E5; }
+.t-preis { color: var(--muted); }
+.t-bar { display: inline-block; width: 6rem; height: 0.6rem; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); vertical-align: middle; overflow: hidden; }
+.t-bar span { display: block; height: 100%; background: var(--pine); }
+
+.t-anm { display: grid; gap: 1rem; }
+.t-filter { margin-bottom: 0.25rem; font-size: var(--step--1); }
+.t-karte { background: #fff; border-radius: var(--radius-m); padding: 1.1rem 1.25rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
+.t-karte.is-storniert { opacity: 0.55; }
+.t-karte p { margin: 0; }
+.t-karte__kopf { display: flex; justify-content: space-between; gap: 0.5rem 1rem; flex-wrap: wrap; align-items: flex-start; }
+.t-karte h3 { font-size: var(--step-1); }
+.t-karte__meta { font-size: var(--step--1); color: var(--muted); }
+.t-karte__rechts { display: grid; justify-items: end; gap: 0.2rem; }
+.t-nr { font: 700 var(--step--1)/1 var(--body); letter-spacing: 0.06em; background: var(--glacier); padding: 0.35rem 0.55rem; border-radius: var(--radius-s); }
+.t-karte__chf { font-weight: 600; font-variant-numeric: tabular-nums; }
+.t-karte__zeit { font-size: var(--step--1); color: var(--muted); }
+
+.t-pers { border-collapse: collapse; font-size: var(--step--1); font-variant-numeric: tabular-nums; }
+.t-pers th, .t-pers td { padding: 0.3rem 0.5rem; text-align: center; border-bottom: 1px solid var(--line); }
+.t-pers th[scope="row"] { text-align: left; font-weight: 600; white-space: nowrap; }
+.t-pers th[scope="row"] small { color: var(--muted); font-weight: 400; }
+.t-pers thead th { color: var(--muted); font-weight: 600; }
+.t-pers td.t-n { color: var(--line); }
+.t-pers td.t-n.is-on { color: var(--pine); }
+
+.t-essen { background: #fff; border-radius: var(--radius-m); padding: 1rem 1.25rem 1rem 2.25rem; margin: 0; display: grid; gap: 0.35rem; }
+
+.t-export { display: grid; gap: 0.75rem; max-width: 60rem; }
+.t-export > p { margin: 0; max-width: 70ch; }
+
+.t-post { display: grid; gap: 0.6rem; }
+.t-post .mailvorschau { margin: 0; }
+.t-post summary span { font-weight: 400; color: var(--muted); }
+
+.t-login { background: #fff; max-width: 28rem; display: grid; gap: 0.9rem; }
+.t-login h2 { font-size: var(--step-2); margin: 0; }
+.t-login p { margin: 0; }
+.t-export h3 { font-size: var(--step-0); margin: 0.5rem 0 0; }
