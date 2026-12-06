@@ -613,7 +613,9 @@ fieldset { min-inline-size: 0; }
 }
 .fld textarea { resize: vertical; min-height: 4.5rem; }
 .fld input:hover, .fld select:hover, .fld textarea:hover { border-color: #A9BAB2; }
-.fld input:focus, .fld select:focus, .fld textarea:focus { border-color: var(--pine); outline: 3px solid rgb(46 90 69 / 0.2); outline-offset: 0; }
+.fld input:focus, .fld select:focus, .fld textarea:focus { border-color: var(--pine); outline: 3px solid var(--pine-deep); outline-offset: 2px; }
+.fld [aria-invalid="true"]:focus { outline-color: #B3261E; }
+.fld input.is-vorschlag { color: var(--muted); font-style: italic; }
 .fld input[readonly] { background: var(--bg); color: var(--muted); }
 [aria-invalid="true"] { border-color: #B3261E !important; }
 .fld__err { color: #B3261E; font-size: var(--step--1); font-weight: 600; }
@@ -868,3 +870,10 @@ fieldset { min-inline-size: 0; }
 .anm-rechner { border-left: 4px solid var(--sun); background: #FFFCF3; padding: 0.6rem 0.9rem; border-radius: var(--radius-s); }
 .anm-rechner p { margin: 0 0 0.25rem; }
 .hero h1, .hero__title { overflow-wrap: anywhere; hyphens: auto; }
+
+/* Nachbesserungen aus der Simulation */
+.pers.has-weg .pers__badge { margin-right: 6.5rem; }
+.pers__selbst, .pers__uebernommen { margin: 0; }
+.pers__uebernommen { margin-top: 0.4rem; color: var(--pine); font-weight: 600; }
+.anm-verbindlich { margin: 0 0 0.75rem; }
+.night.is-loading .night__free { color: var(--muted); }

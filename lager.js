@@ -30,7 +30,10 @@
   const tag = (i) => addDays(VON, i);
   const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const nachtKurz = (i) => `${TAGE[tag(i).getDay()]} ${tag(i).getDate()}./${tag(i + 1).getDate()}.`;
-  const nachtLang = (i) => `Nacht von ${TAGE_LANG[tag(i).getDay()]} auf ${TAGE_LANG[tag(i + 1).getDay()]}`;
+  const nachtLang = (i) => {
+    const a = tag(i), b = tag(i + 1);
+    return `Nacht von ${TAGE_LANG[a.getDay()]}, ${a.getDate()}. ${MONATE[a.getMonth()]}, auf ${TAGE_LANG[b.getDay()]}, ${b.getDate()}. ${MONATE[b.getMonth()]}`;
+  };
   const kurz = (d) => `${TAGE[d.getDay()]} ${d.getDate()}. ${MONATE[d.getMonth()]}`;
 
   /* ---------- Personen ---------- */
@@ -253,10 +256,8 @@
         (wartelisteText(a) ? wartelisteText(a) + "\n\n" : "") +
         `Buchungsnummer: ${a.nummer}\n\n` +
         zeilen.join("\n") + "\n\n" +
-        `Geschätzte Kosten: ca. ${chf(round10(k.mitte))} (zwischen ${chf(round10(k.min))} und ${chf(round10(k.max))}).\n` +
         "Abgerechnet wird nach dem Lager.\n\n" +
         (C.provisorisch ? "Das Datum ist noch provisorisch. Wir melden uns, sobald es feststeht.\n\n" : "") +
-        "Lisa oder Angelika melden sich persönlich bei euch. Danach kommen die Zahlungsangaben.\n\n" +
         `Ändern könnt ihr eure Anmeldung jederzeit mit der Buchungsnummer und dieser Mailadresse:\n${link}\n\n` +
         "Liebe Grüsse\nLisa und Angelika",
     };

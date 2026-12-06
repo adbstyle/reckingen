@@ -18,6 +18,10 @@
   const MAX_PERSONEN = 12;
   const ENTWURF = `reckingen-entwurf-${L.JAHR}`;
   const KONTAKT_FELDER = new Set(["kName", "kMail", "kTel", "kEssen", "kBem"]);
+  // Stichtag fürs Alter: der erste Lagertag.
+  const STICHTAG = `${L.VON.getDate()}. ${L.MONATE[L.VON.getMonth()]} ${L.VON.getFullYear()}`;
+  const fmtZahl = (n) => new Intl.NumberFormat("de-CH").format(n);
+  const punkteWort = (p) => (p === 1 ? "Ganzer Punkt" : p === 0.5 ? "Halber Punkt" : p === 0.25 ? "Viertelpunkt" : `${fmtZahl(p)} Punkte`);
 
   function el(tag, attrs, ...kids) {
     const e = document.createElement(tag);
@@ -55,13 +59,19 @@
   const leerePerson = (kat, von = 0, bis = N, bw = false) => ({
     id: ++uid, vorname: "", nachname: "", kat: kat || "",
     naechte: Array.from({ length: N }, (_, i) => i >= von && i < bis), bettwaesche: bw,
-    autoVor: false, autoNach: false,
+    autoVor: false, autoNach: false, vorschlagNach: false, naechteVon: "",
   });
 
-  // «Anna Maria Keller» → Vorname «Anna Maria», Nachname «Keller».
+  // «Anna Maria Keller» → «Anna Maria» / «Keller», «Anna von Gunten» → «Anna» / «von Gunten».
+  // Namenszusätze wie von, de, van gehören zum Nachnamen. Das ist nur ein Vorschlag:
+  // Vorausgefüllte Felder werden beim Antippen markiert, Tippen ersetzt sie.
+  const ZUSATZ = new Set(["von", "van", "de", "der", "den", "da", "di", "du", "del", "della", "la", "le", "ten", "ter", "zu", "zur", "zum", "dos", "das"]);
   function teileName(name) {
-    const w = String(name || "").trim().split(/\s+/).filter(Boolean);
-    return w.length > 1 ? { vor: w.slice(0, -1).join(" "), nach: w[w.length - 1] } : { vor: w[0] || "", nach: "" };
+    const w = String(name || "").replace(/\s*\([^)]*\)\s*$/, "").trim().split(/\s+/).filter(Boolean);
+    if (w.length < 2) return { vor: w[0] || "", nach: "" };
+    let i = w.length - 1;
+    while (i > 1 && ZUSATZ.has(w[i - 1].toLowerCase())) i--;
+    return { vor: w.slice(0, i).join(" "), nach: w.slice(i).join(" ") };
   }
 
   // Neues Formular: eine Person für die ganze Woche, weitere kommen mit «Person hinzufügen».
@@ -212,7 +222,7 @@
     const add = el("button", { type: "button", class: "btn btn--quiet anm-add", id: "anmAdd", text: "Person hinzufügen", onclick: personDazu });
     const personen = el("fieldset", { class: "anm-sec" },
       el("legend", { text: "Wer kommt mit?" }),
-      el("p", { class: "anm-sec__hint", text: "Jede Person mit ihrem Alter während des Lagers. Daraus ergeben sich Kurtaxe und Anteil an Kost und Kult. Bei den Nächten nur ankreuzen, wann jemand im Haus schläft." }),
+      el("p", { class: "anm-sec__hint", text: `Jede Person mit ihrem Alter am ersten Lagertag, dem ${STICHTAG}. Danach richten sich Kurtaxe und Punkte. Mit den Punkten teilen wir am Schluss Essen, Getränke und Ausflüge auf, das nennen wir «Kost und Kult». Bei den Nächten nur ankreuzen, wann jemand im Haus schläft.` }),
       liste, add,
       el("p", { class: "fine", id: "anmMax", tabindex: "-1", hidden: true, text: `Mehr als ${MAX_PERSONEN} Personen? Macht zwei Anmeldungen oder schreibt uns.` }));
 
@@ -234,7 +244,14 @@
     const senden = el("button", { type: "submit", class: "btn btn--primary btn--block", id: "anmSenden" },
       st.modus === "aendern" ? "Änderungen speichern" : R.ausgebucht ? "Auf die Warteliste" : "Verbindlich anmelden");
 
+    const verbindlich = st.modus === "neu"
+      ? el("p", { class: "fine anm-verbindlich", text: (R.ausgebucht
+        ? "Ihr kommt auf die Warteliste, wir melden uns, sobald Platz frei wird. "
+        : "Mit der Anmeldung planen wir fest mit euch. ") +
+        "Ändern oder abmelden könnt ihr später mit der Buchungsnummer aus der Mail. Abgerechnet wird nach dem Lager." })
+      : null;
     const aktionen = el("div", { class: "anm-aktionen" },
+      verbindlich,
       senden,
       st.modus === "aendern"
         ? el("button", { type: "button", class: "linkbtn linkbtn--danger", text: "Ganze Anmeldung abmelden", onclick: abmeldenFragen })
@@ -251,8 +268,9 @@
       el("p", { class: "receipt__warn", id: "sumWarn", hidden: true }),
       el("details", { class: "anm-sum__wie" },
         el("summary", { text: "So rechnen wir" }),
-        el("p", { text: "Logis zahlt ihr pro Bett und Nacht, Kinder bis 3 Jahre sind gratis. Je mehr Leute kommen, desto günstiger wird es. Dazu kommen Kurtaxe und Nebenkosten." }),
-        el("p", { text: "Essen, Getränke und Ausflüge (Kost und Kult) teilen wir am Schluss nach Punkten auf: Erwachsene zählen einen Punkt pro Nacht, Kinder und Jugendliche einen halben, Kleinkinder bis 3 einen Viertel. Darum ist der Betrag eine Schätzung." }),
+        el("p", { text: "Logis ist das Bett: Ihr zahlt es pro Person und Nacht. Je mehr Leute kommen, desto günstiger wird es. Kleinkinder bis 3 schlafen ohne eigenes Bett und zahlen kein Logis. Dazu kommen Kurtaxe und Nebenkosten." }),
+        el("p", { text: "Essen, Getränke und Ausflüge (Kost und Kult) teilen wir am Schluss nach Punkten auf: Erwachsene zählen einen Punkt pro Nacht, Kinder, Jugendliche und Leute in Ausbildung bis 25 einen halben, Kleinkinder bis 3 einen Viertelpunkt. Darum ist der Betrag eine Schätzung." }),
+        el("p", { text: `Massgebend ist das Alter am ersten Lagertag, dem ${STICHTAG}.` }),
         el("p", { text: "Zum Vergleich, Abrechnung 2026: Eine Familie mit zwei Erwachsenen und zwei Kindern (6 bis 14) zahlte für die ganze Woche mit Bettwäsche CHF 1'167." })),
       el("p", { class: "sr-only", role: "status", id: "sumStatus" }));
 
@@ -282,19 +300,19 @@
     const e = L.einteilung(p);
     if (!e) return "Alter fehlt noch, bis dahin rechnen wir wie für Erwachsene";
     return [
-      e.punkte === 1 ? "Ganzer Punkt" : e.punkte === 0.5 ? "Halber Punkt" : `${new Intl.NumberFormat("de-CH").format(e.punkte)} Punkte`,
-      e.logis ? null : "kein Logis",
+      e.logis ? null : "Ohne eigenes Bett, kein Logis",
+      `${punkteWort(e.punkte)} fürs Essen`,
       e.kurtaxe ? `Kurtaxe ${chf2(e.kurtaxe)} pro Nacht` : "keine Kurtaxe",
     ].filter(Boolean).join(", ");
   }
 
-  const alleLabel = (p, n) => `${p.naechte.every(Boolean) ? "Alle Nächte abwählen" : "Alle Nächte auswählen"}, Person ${n}`;
+  const alleLabel = (p, n) => `${p.naechte.every(Boolean) ? "keine Nächte" : "alle Nächte"}, Person ${n}`;
 
   function karte(p, idx) {
     const n = idx + 1;
     const e = L.einteilung(p);
-    const vor = el("input", { id: `p${p.id}-vor`, "data-f": "vorname", required: true, value: p.vorname, maxlength: "40", autocomplete: "off" });
-    const nach = el("input", { id: `p${p.id}-nach`, "data-f": "nachname", value: p.nachname, maxlength: "60", autocomplete: "off" });
+    const vor = el("input", { id: `p${p.id}-vor`, "data-f": "vorname", required: true, value: p.vorname, maxlength: "40", autocomplete: "off", class: p.autoVor && p.vorname ? "is-vorschlag" : null });
+    const nach = el("input", { id: `p${p.id}-nach`, "data-f": "nachname", value: p.nachname, maxlength: "60", autocomplete: "off", class: (p.autoNach || p.vorschlagNach) && p.nachname ? "is-vorschlag" : null });
     const kat = katSelect(p);
 
     const chips = el("div", { class: "chips", role: "group", "aria-labelledby": `p${p.id}-nl` });
@@ -306,21 +324,26 @@
         sr(L.nachtLang(i))));
     }
 
-    return el("fieldset", { class: "pers", "data-id": String(p.id) },
+    const selbst = idx === 0 && st.modus === "neu"
+      ? el("p", { class: "fine pers__selbst", text: "Kommt die anmeldende Person nicht mit? Dann hier die erste Person eintragen, die mitkommt. Kinder brauchen eine erwachsene Begleitperson in derselben Anmeldung." })
+      : null;
+    return el("fieldset", { class: "pers" + (st.personen.length > 1 ? " has-weg" : ""), "data-id": String(p.id) },
       el("legend", { class: "pers__head" }, el("span", { class: "pers__nr", text: `Person ${n}` })),
       st.personen.length > 1
         ? el("button", { type: "button", class: "pers__weg", "data-weg": String(p.id) }, "Entfernen", sr(` Person ${n}`))
         : null,
       el("p", { class: "pers__badge" + (e ? "" : " is-open"), id: `p${p.id}-badge`, text: badge(p) }),
-      el("div", { class: "fld-row fld-row--3" },
+      selbst,
+      el("div", { class: "fld-row" },
         feld(["Vorname", sr(` Person ${n}`)], vor),
-        feld(["Nachname", sr(` Person ${n}`)], nach),
-        feld(["Alter im Lager", sr(` Person ${n}`)], kat)),
+        feld(["Nachname", sr(` Person ${n}`)], nach)),
+      feld(["Alter am ersten Lagertag", sr(` Person ${n}`)], kat),
       el("div", { class: "pers__nights" },
         el("div", { class: "pers__nl" },
           el("span", { id: `p${p.id}-nl`, class: "fld__label" }, "Nächte im Haus", sr(`, Person ${n}`)),
           el("button", { type: "button", class: "linkbtn", "data-alle": String(p.id), "aria-label": alleLabel(p, n), text: p.naechte.every(Boolean) ? "keine" : "alle" })),
         chips,
+        p.naechteVon ? el("p", { class: "fine pers__uebernommen", id: `p${p.id}-uebernommen`, text: `Nächte wie bei ${p.naechteVon} übernommen. Bitte prüfen.` }) : null,
         el("span", { class: "fld__err", id: `p${p.id}-n-err`, hidden: true })),
       C.kosten && Number(C.kosten.bettwaesche) > 0
         ? el("label", { class: "check pers__bw" },
@@ -347,7 +370,13 @@
     if (st.personen.length >= MAX_PERSONEN) return;
     const vorlage = st.personen[st.personen.length - 1];
     const p = leerePerson("");
-    if (vorlage) { p.nachname = vorlage.nachname; p.autoNach = vorlage.autoNach; p.naechte = vorlage.naechte.slice(); }
+    if (vorlage) {
+      p.nachname = vorlage.nachname; p.autoNach = !!vorlage.autoNach; p.vorschlagNach = !!vorlage.nachname;
+      p.naechte = vorlage.naechte.slice();
+      p.bettwaesche = !!vorlage.bettwaesche;
+      // Nur wenn nicht alle Nächte gewählt sind, ist die Übernahme eine Überraschung.
+      if (!p.naechte.every(Boolean)) p.naechteVon = vorlage.vorname.trim() || `Person ${st.personen.length}`;
+    }
     st.personen.push(p);
     beruehrt(true);
     renderPersonen();
@@ -389,13 +418,14 @@
     st.personen.forEach((p) => {
       if (p.autoNach || !p.nachname) {
         p.nachname = n.nach; p.autoNach = !!n.nach;
-        const f = $(`#p${p.id}-nach`); if (f) f.value = n.nach;
+        if (p.autoNach) p.vorschlagNach = false;
+        const f = $(`#p${p.id}-nach`); if (f) { f.value = n.nach; f.classList.toggle("is-vorschlag", p.autoNach); }
       }
     });
     const p1 = st.personen[0];
     if (p1 && (p1.autoVor || !p1.vorname)) {
       p1.vorname = n.vor; p1.autoVor = !!n.vor;
-      const f = $(`#p${p1.id}-vor`); if (f) f.value = n.vor;
+      const f = $(`#p${p1.id}-vor`); if (f) { f.value = n.vor; f.classList.toggle("is-vorschlag", p1.autoVor); }
     }
   }
 
@@ -412,12 +442,13 @@
       if (!p) return;
       if (t.dataset.nacht != null) {
         p.naechte[Number(t.dataset.nacht)] = t.checked;
+        if (p.naechteVon) { p.naechteVon = ""; const u = $(`#p${p.id}-uebernommen`); if (u) u.remove(); }
         const b = $(`[data-alle="${p.id}"]`);
         if (b) { b.textContent = p.naechte.every(Boolean) ? "keine" : "alle"; b.setAttribute("aria-label", alleLabel(p, nrVon(p))); }
       } else if (t.dataset.f === "kat") p.kat = t.value;
       else if (t.dataset.f === "bettwaesche") p.bettwaesche = t.checked;
-      else if (t.dataset.f === "vorname") { p.vorname = t.value; p.autoVor = false; }
-      else if (t.dataset.f === "nachname") { p.nachname = t.value; p.autoNach = false; }
+      else if (t.dataset.f === "vorname") { p.vorname = t.value; p.autoVor = false; t.classList.remove("is-vorschlag"); }
+      else if (t.dataset.f === "nachname") { p.nachname = t.value; p.autoNach = false; p.vorschlagNach = false; t.classList.remove("is-vorschlag"); }
       const bd = $(`#p${p.id}-badge`);
       if (bd) { bd.textContent = badge(p); bd.classList.toggle("is-open", !L.einteilung(p)); }
     }
@@ -430,6 +461,20 @@
     }
   }
 
+  slot.addEventListener("focusin", (e) => {
+    const t = e.target;
+    if (!t.classList || !t.classList.contains("is-vorschlag")) return;
+    t.dataset.fokusNeu = "1";
+    setTimeout(() => { if (document.activeElement === t && t.classList.contains("is-vorschlag")) t.select(); }, 0);
+    setTimeout(() => { delete t.dataset.fokusNeu; }, 400);
+  });
+  // Safari setzt beim Loslassen der Maus den Cursor und hebt die Markierung auf.
+  // Nur beim Klick, der das Feld fokussiert, danach lässt sich der Cursor normal setzen.
+  slot.addEventListener("mouseup", (e) => {
+    const t = e.target;
+    if (t.dataset && t.dataset.fokusNeu) { e.preventDefault(); delete t.dataset.fokusNeu; }
+  });
+
   slot.addEventListener("click", (e) => {
     const weg = e.target.closest("[data-weg]");
     if (weg) { personWeg(weg.dataset.weg); return; }
@@ -438,6 +483,7 @@
       const p = st.personen.find((x) => String(x.id) === alle.dataset.alle);
       const ziel = !p.naechte.every(Boolean);
       p.naechte = p.naechte.map(() => ziel);
+      if (p.naechteVon) { p.naechteVon = ""; const u = $(`#p${p.id}-uebernommen`); if (u) u.remove(); }
       $$(`.pers[data-id="${p.id}"] [data-nacht]`).forEach((cb) => { cb.checked = ziel; });
       alle.textContent = ziel ? "keine" : "alle";
       alle.setAttribute("aria-label", alleLabel(p, nrVon(p)));
@@ -470,31 +516,36 @@
     const g = gruppeProNacht();
     const basis = basisBelegung();
     const n = st.personen.length;
-    $("#sumWer").textContent = `${n} ${plural(n, "Person", "Personen")}, ${k.personenNaechte} ${plural(k.personenNaechte, "Übernachtung", "Übernachtungen")}`;
+    const ohneBett = st.personen.filter((p) => !L.mitBett(p)).length;
+    $("#sumWer").textContent = `${n} ${plural(n, "Person", "Personen")}${ohneBett ? `, davon ${ohneBett} ohne eigenes Bett` : ""}, ` +
+      `${k.personenNaechte} ${plural(k.personenNaechte, "Übernachtung", "Übernachtungen")} im Bett`;
 
     $("#sumNaechte").replaceChildren(...Array.from({ length: N }, (_, i) => {
       const frei = Math.max(0, R.PLAETZE - basis[i]);
-      const zuviel = g[i] > frei;
+      const zuviel = R.geladen && g[i] > frei;
+      const platzText = !R.geladen ? "Belegung wird noch geladen"
+        : zuviel ? `nicht für alle Platz, frei sind ${frei}`
+        : `danach noch ${frei - g[i]} frei`;
       const li = el("li", { class: "sn" + (zuviel ? " is-full" : g[i] ? " is-on" : "") },
         el("span", { class: "sn__tag", "aria-hidden": "true", text: L.TAGE[L.tag(i).getDay()] }),
         el("span", { class: "sn__zahl", "aria-hidden": "true", text: String(g[i]) }),
-        sr(`${L.nachtLang(i)}: ${g[i]} von euch, ${frei} Plätze frei.`));
-      li.title = `${L.nachtLang(i)}: ${g[i]} von euch, noch ${frei} frei`;
+        sr(`${L.nachtLang(i)}: ${g[i]} von euch, ${platzText}.`));
+      li.title = `${L.nachtLang(i)}: ${g[i]} von euch, ${platzText}`;
       return li;
     }));
 
     const total = chf(L.round10(k.mitte));
     $("#sumTotal").textContent = total;
-    $("#sumRange").textContent = `zwischen ${chf(L.round10(k.min))} und ${chf(L.round10(k.max))}`;
+    $("#sumRange").textContent = `zwischen ${chf(Math.floor(k.min / 10) * 10)} und ${chf(Math.ceil(k.max / 10) * 10)}`;
     const nBw = st.personen.filter((p) => p.bettwaesche).length;
     $("#sumLines").replaceChildren(
       zeile("Logis", `${k.personenNaechte} ${plural(k.personenNaechte, "Nacht", "Nächte")}`, `ca. ${chf(round5((k.logis.min + k.logis.max) / 2))}`),
-      zeile("Kost und Kult", `${new Intl.NumberFormat("de-CH").format(k.punkte)} Punkte`, `ca. ${chf(round5((k.kk.min + k.kk.max) / 2))}`),
+      zeile("Kost und Kult", `${fmtZahl(k.punkte)} ${plural(k.punkte, "Punkt", "Punkte")}`, `ca. ${chf(round5((k.kk.min + k.kk.max) / 2))}`),
       zeile("Kurtaxe", "Gemeinde Goms", chf2(k.kurtaxe)),
       zeile("Nebenkosten", "Strom, Kehricht", chf2(k.neben)),
       k.bw > 0 ? zeile("Bettwäsche", `${nBw} ${plural(nBw, "Set", "Sets")}`, chf2(k.bw)) : "");
 
-    const eng = engpassNaechte();
+    const eng = R.geladen ? engpassNaechte() : [];
     const w = $("#sumWarn");
     w.hidden = !eng.length;
     if (eng.length) {
@@ -549,7 +600,7 @@
       if (e && e.volljaehrig) erwachsen = true;
     });
     if (st.personen.length && st.personen.every((p) => L.einteilung(p)) && !erwachsen) {
-      out.push(fehler($(`#p${st.personen[0].id}-kat`), "Mindestens eine Person muss 18 oder älter sein."));
+      out.push(fehler($(`#p${st.personen[0].id}-kat`), "Mindestens eine erwachsene Begleitperson (ab 18) muss mitkommen. Tragt sie hier ein."));
     }
     return out;
   }
@@ -651,10 +702,13 @@
       el("p", { class: "ok__nr" }, el("span", { text: "Eure Buchungsnummer" }), el("strong", { text: nummer })),
       r && r.mailFehler
         ? el("p", { class: "receipt__warn ok__warn", text: "Die Mail an euch konnte gerade nicht verschickt werden. Notiert euch die Buchungsnummer, wir melden uns." })
-        : el("p", {}, `Wir haben sie an ${d.kontakt.mail} geschickt. Mit Buchungsnummer und Mailadresse könnt ihr die Anmeldung später ändern.`),
+        : neu
+          ? el("p", {}, `Wir haben sie an ${d.kontakt.mail} geschickt. Mit Buchungsnummer und Mailadresse könnt ihr die Anmeldung später ändern.`)
+          : el("p", {}, `Wir haben euch die geänderten Angaben an ${d.kontakt.mail} geschickt.`),
       el("ul", { class: "ok__liste" }, d.personen.map((p) => {
         const e = L.einteilung(p);
-        return el("li", {}, el("strong", { text: `${p.vorname} ${p.nachname}`.trim() }), ` (${e ? e.titel : "?"}), ${L.zeitraum(p)}${p.bettwaesche ? ", Bettwäsche" : ""}`);
+        const gruppe = e ? (e.hinweis ? `${e.titel}, ${e.hinweis}` : e.titel) : "?";
+        return el("li", {}, el("strong", { text: `${p.vorname} ${p.nachname}`.trim() }), ` (${gruppe}), ${L.zeitraum(p)}${p.bettwaesche ? ", Bettwäsche" : ""}`);
       })),
       L.wartelisteText(d) ? el("p", { class: "receipt__warn ok__warn", text: L.wartelisteText(d) }) : null,
       el("div", { class: "ok__aktionen" },

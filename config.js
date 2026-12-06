@@ -54,14 +54,14 @@ window.LAGER = {
   alter: { kurtaxeVoll: 4, kurtaxeHalb: 1.5 },
 
   // Alterskategorien, wie sie im Anmeldeformular zur Auswahl stehen. Massgebend
-  // ist das Alter während des Lagers. Pro Kategorie: Punkte für Kost und Kult
+  // ist das Alter am ersten Lagertag. Pro Kategorie: Punkte für Kost und Kult
   // und Kurtaxe pro Nacht. volljaehrig: zählt als erwachsene Begleitperson
   // (jede Anmeldung braucht mindestens eine). logis: false heisst kein eigenes
   // Bett, also kein Logis, keine Nebenkosten und kein Schlafplatz in der
   // Belegung. Gleiche Liste in backend/Code.gs.
   kategorien: [
     { key: "erwachsen", titel: "Erwachsen", hinweis: "ab 18", punkte: 1, kurtaxe: 4, volljaehrig: true },
-    { key: "jugendlich", titel: "Jugendlich 16 bis 17 / in Ausbildung bis 25 in Lehre oder Studium", hinweis: "", punkte: 0.5, kurtaxe: 4, volljaehrig: true },
+    { key: "jugendlich", titel: "Jugendlich", hinweis: "16 bis 17 oder in Ausbildung bis 25", punkte: 0.5, kurtaxe: 4, volljaehrig: true },
     { key: "kind", titel: "Kind", hinweis: "6 bis 15", punkte: 0.5, kurtaxe: 1.5 },
     { key: "klein", titel: "Kind", hinweis: "4 bis 5", punkte: 0.5, kurtaxe: 0 },
     { key: "kleinkind", titel: "Kleinkind", hinweis: "bis 3", punkte: 0.25, kurtaxe: 0, logis: false },

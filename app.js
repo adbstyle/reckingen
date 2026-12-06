@@ -136,7 +136,7 @@
   }
   // belegtRoh: echte Zahl (kann über den Plätzen liegen, Warteliste),
   // belegt: für die Balken auf die Plätze begrenzt.
-  let belegt = [], belegtRoh = [], frei = [], ausgebucht = false;
+  let belegt = [], belegtRoh = [], frei = [], ausgebucht = false, geladen = false;
   function setBelegt(liste) {
     belegtRoh = Array.from({ length: N }, (_, i) => Math.max(0, Math.round(Number(liste[i])) || 0));
     belegt = Array.from({ length: N }, (_, i) => {
@@ -151,6 +151,7 @@
   $("#plaetzeText").textContent = PLAETZE;
 
   function heroBeds() {
+    if (!geladen) { $("#heroBeds").textContent = ""; return; }
     const minFrei = Math.min(...frei);
     $("#heroBeds").textContent =
       ausgebucht ? "Ausgebucht. Tragt euch auf die Warteliste ein."
@@ -164,19 +165,20 @@
     list.innerHTML = "";
     for (let i = 0; i < N; i++) {
       const a = tag(i), b = tag(i + 1);
-      const li = el("li", "night" + (frei[i] === 0 ? " is-full" : frei[i] <= 10 ? " is-tight" : ""));
+      const li = el("li", "night" + (!geladen ? " is-loading" : frei[i] === 0 ? " is-full" : frei[i] <= 10 ? " is-tight" : ""));
       const label = el("span", "night__day");
       label.textContent = `${TAGE[a.getDay()]} ${a.getDate()}./${b.getDate()}.`;
       label.title = `Nacht von ${TAGE_LANG[a.getDay()]} auf ${TAGE_LANG[b.getDay()]}`;
       const bar = el("span", "night__bar");
       bar.setAttribute("aria-hidden", "true");
       const fill = el("span", "night__fill");
-      fill.style.width = `${(belegt[i] / PLAETZE) * 100}%`;
+      fill.style.width = geladen ? `${(belegt[i] / PLAETZE) * 100}%` : "0%";
       bar.appendChild(fill);
       const out = el("span", "night__free",
-        frei[i] === 0 ? "voll" : `${frei[i]} frei`);
+        !geladen ? "…" : frei[i] === 0 ? "voll" : `${frei[i]} frei`);
       const sr = el("span", "sr-only",
-        ` Nacht von ${TAGE_LANG[a.getDay()]}, ${a.getDate()}. ${MONATE[a.getMonth()]}, auf ${TAGE_LANG[b.getDay()]}, ${b.getDate()}. ${MONATE[b.getMonth()]}: ${frei[i]} von ${PLAETZE} Plätzen frei.`);
+        ` Nacht von ${TAGE_LANG[a.getDay()]}, ${a.getDate()}. ${MONATE[a.getMonth()]}, auf ${TAGE_LANG[b.getDay()]}, ${b.getDate()}. ${MONATE[b.getMonth()]}: ` +
+        (geladen ? `${frei[i]} von ${PLAETZE} Plätzen frei.` : "wird geladen."));
       li.append(label, bar, out, sr);
       label.setAttribute("aria-hidden", "true");
       out.setAttribute("aria-hidden", "true");
@@ -209,9 +211,11 @@
     get belegtRoh() { return belegtRoh.slice(); },
     get frei() { return frei.slice(); },
     get ausgebucht() { return ausgebucht; },
+    get geladen() { return geladen; },
     focusForm,
     // Neue Belegung (nach dem Laden oder nach einer Anmeldung) überall zeigen.
     setBelegung(liste) {
+      geladen = true;
       setBelegt(liste);
       heroBeds();
       drawNights();
@@ -228,6 +232,8 @@
         ? "Die Zahlen kommen direkt aus den Anmeldungen."
         : "Die Zahlen konnten gerade nicht geladen werden und sind vielleicht nicht aktuell.";
     });
+  } else {
+    window.RECK.setBelegung(belegtListe);
   }
 
   // Seite läuft: Notfall-Hinweis aus index.html entfernen.
