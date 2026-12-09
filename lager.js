@@ -265,7 +265,7 @@
         "Abgerechnet wird nach dem Lager.\n\n" +
         (C.provisorisch ? "Das Datum ist noch provisorisch. Wir melden uns, sobald es feststeht.\n\n" : "") +
         `Ändern könnt ihr eure Anmeldung jederzeit mit der Buchungsnummer und dieser Mailadresse:\n${link}\n\n` +
-        "Liebe Grüsse\nLisa und Angelika",
+        "Liebe Grüsse\nAdrian und Angelika",
     };
   }
 
@@ -278,7 +278,7 @@
         `Buchungsnummer: ${a.nummer}\n\n` +
         `Damit könnt ihr sie hier ansehen und ändern:\n${link}\n\n` +
         "Habt ihr das nicht angefordert? Dann könnt ihr diese Mail ignorieren.\n\n" +
-        "Liebe Grüsse\nLisa und Angelika",
+        "Liebe Grüsse\nAdrian und Angelika",
     };
   }
 
@@ -431,7 +431,7 @@
       sim.speichern(l);
       const simMail = sim.mail(a.kontakt.mail, {
         betreff: `Abmeldung ${C.titel}: ${a.nummer}`,
-        text: `Hallo ${String(a.kontakt.name).split(" ")[0]}\n\nEure Anmeldung ${a.nummer} ist abgemeldet. Schade, vielleicht klappt es nächstes Jahr.\n\nLiebe Grüsse\nLisa und Angelika`,
+        text: `Hallo ${String(a.kontakt.name).split(" ")[0]}\n\nEure Anmeldung ${a.nummer} ist abgemeldet. Schade, vielleicht klappt es nächstes Jahr.\n\nLiebe Grüsse\nAdrian und Angelika`,
       });
       return { ok: true, simMail };
     },

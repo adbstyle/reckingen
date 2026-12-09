@@ -10,8 +10,8 @@
  * Bereitstellen: ./deploy.sh (Web-App, ausführen als ich, Zugriff: jeder).
  */
 
-const ABSENDER = 'Lisa und Angelika, Reckingen 27';
-const ANTWORT_AN = 'lisa.anrig@proton.me';
+const ABSENDER = 'Adrian und Angelika, Reckingen 27';
+const ANTWORT_AN = 'adrian.bader@gmail.com';
 const MAX_EMPFAENGER = 20;  // Team-Kopie geht an mehrere, sonst eine Adresse
 const RESERVE_TEAM = 5;     // Team-Kopien nur, wenn danach noch so viele Mails übrig sind
 

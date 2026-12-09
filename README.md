@@ -53,7 +53,7 @@ zeigt aber ohne Team-Passwort nichts an.
     node --check config.js
 
 Ohne Meldung ist alles in Ordnung. Hat config.js einen Tippfehler, zeigt die
-Seite im Anmeldebereich nur einen Notfall-Hinweis (Mail an Lisa oder
+Seite im Anmeldebereich nur einen Notfall-Hinweis (Mail an Adrian oder
 WhatsApp-Chat). Der Text dieses Hinweises steht fest in `index.html`
 (`data-notfall`), Jahr und Adresse dort jedes Jahr mitprüfen. Wird das Datum
 verschoben, muss `belegtProNacht` wieder genau eine Zahl pro Nacht haben,

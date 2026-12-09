@@ -200,7 +200,7 @@ export function mailBestaetigung(a: Buchung, neu: boolean): Mail {
       wartelisteText(a) +
       (LAGER.provisorisch ? "Das Datum ist noch provisorisch. Wir melden uns, sobald es feststeht.\n\n" : "") +
       `Ändern könnt ihr eure Anmeldung jederzeit mit der Buchungsnummer und dieser Mailadresse:\n${link(a.nummer)}\n\n` +
-      "Liebe Grüsse\nLisa und Angelika",
+      "Liebe Grüsse\nAdrian und Angelika",
   };
 }
 
@@ -213,7 +213,7 @@ export function mailNummer(a: Buchung): Mail {
       `Buchungsnummer: ${a.nummer}\n\n` +
       `Damit könnt ihr sie hier ansehen und ändern:\n${link(a.nummer)}\n\n` +
       "Habt ihr das nicht angefordert? Dann könnt ihr diese Mail ignorieren.\n\n" +
-      "Liebe Grüsse\nLisa und Angelika",
+      "Liebe Grüsse\nAdrian und Angelika",
   };
 }
 
@@ -221,7 +221,7 @@ export function mailAbmeldung(a: Buchung): Mail {
   return {
     betreff: `Abmeldung ${LAGER.titel}: ${a.nummer}`,
     text: `Hallo ${vorname(a)}\n\nEure Anmeldung ${a.nummer} ist abgemeldet, mit allen Personen:\n\n${personenZeilen(a)}\n\n` +
-      "Schade, vielleicht klappt es nächstes Jahr.\n\nLiebe Grüsse\nLisa und Angelika",
+      "Schade, vielleicht klappt es nächstes Jahr.\n\nLiebe Grüsse\nAdrian und Angelika",
   };
 }
 
@@ -263,6 +263,6 @@ export function mailBestaetigen(token: string): Mail {
       `${LAGER.seite}?bestaetigen=${token}#anmeldung\n\n` +
       `Der Link gilt ${TAGE_GUELTIG} Tage. Nach dem Bestätigen bekommt ihr eine Mail mit der Buchungsnummer.\n\n` +
       "Habt ihr euch nicht angemeldet? Dann könnt ihr diese Mail ignorieren, es passiert nichts.\n\n" +
-      "Liebe Grüsse\nLisa und Angelika",
+      "Liebe Grüsse\nAdrian und Angelika",
   };
 }

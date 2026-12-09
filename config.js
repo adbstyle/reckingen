@@ -70,7 +70,7 @@ window.LAGER = {
   ],
 
   kontakte: [
-    { name: "Lisa Anrig", mail: "lisa.anrig@proton.me", telefon: "+41795195443" },
+    { name: "Adrian Bader", mail: "adrian.bader@gmail.com", telefon: "" },
     { name: "Angelika Koprio", mail: "koprioa@hotmail.com", telefon: "+41764947841" },
   ],
 
