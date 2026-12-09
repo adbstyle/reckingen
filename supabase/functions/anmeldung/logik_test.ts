@@ -57,6 +57,12 @@ Deno.test("Mailtexte und Kosten: gleich wie die Google-Version", () => {
   E.kosten.personen.forEach((p: L.Person, i: number) => assertEquals(L.zeitraum(p), E.kosten.zeitraum[i]));
 });
 
+Deno.test("pruefen: Anmeldung nur mit Kindern ist erlaubt", () => {
+  const d = L.pruefen({ kontakt: { name: "Lio Gerber", mail: "lio@example.ch" },
+    personen: [{ vorname: "Lio", nachname: "Gerber", kat: "kind", naechte: [1, 1, 1, 0, 0, 0, 0] }] });
+  assert(typeof d !== "string", String(d));
+});
+
 Deno.test("Buchungs- und Abmeldemail: Nächte gezählt, Essen, Kosten, Personen", () => {
   const ganz = [1, 1, 1, 1, 1, 1, 1];
   const a = {

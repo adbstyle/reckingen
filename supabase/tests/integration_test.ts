@@ -203,7 +203,9 @@ Deno.test({
 
     await t.step("ungültige Eingaben", async () => {
       assertEquals((await post({ aktion: "senden", anmeldung: anmeldung("x@y") })).text, "Mailadresse ungültig");
-      assertEquals((await post({ aktion: "senden", anmeldung: anmeldung("kind@example.ch", [person("kind")]) })).text, "Mindestens eine erwachsene Person");
+      // Nur Kinder ist erlaubt (das Team klärt das selbst): kommt durch die Prüfung und
+      // scheitert erst an der alten Seitenversion (v: 1), damit nichts gespeichert wird.
+      assertEquals((await post({ aktion: "senden", v: 1, anmeldung: anmeldung("kind@example.ch", [person("kind")]) })).text, "Bitte die Seite neu laden.");
       assertEquals((await post({ aktion: "gibtsnicht" })).grund, "fehler");
       const r = await fetch(FN, { method: "POST", body: "{kaputt" });
       assertEquals(r.status, 400); await r.body?.cancel();

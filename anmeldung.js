@@ -328,7 +328,7 @@
     }
 
     const selbst = idx === 0 && st.modus === "neu"
-      ? el("p", { class: "fine pers__selbst", text: "Kommt die anmeldende Person nicht mit? Dann hier die erste Person eintragen, die mitkommt. Kinder brauchen eine erwachsene Begleitperson in derselben Anmeldung." })
+      ? el("p", { class: "fine pers__selbst", text: "Kommt die anmeldende Person nicht mit? Dann hier die erste Person eintragen, die mitkommt." })
       : null;
     return el("fieldset", { class: "pers" + (st.personen.length > 1 ? " has-weg" : ""), "data-id": String(p.id) },
       el("legend", { class: "pers__head" }, el("span", { class: "pers__nr", text: `Person ${n}` })),
@@ -589,7 +589,6 @@
     if (!st.kontakt.mail.trim()) out.push(fehler(mail, "Bitte eine Mailadresse angeben, dorthin kommt der Link zum Bestätigen."));
     else if (!L.mailOk(st.kontakt.mail)) out.push(fehler(mail, "Diese Mailadresse sieht nicht richtig aus, z. B. name@beispiel.ch."));
 
-    let erwachsen = false;
     st.personen.forEach((p, i) => {
       const n = i + 1;
       if (!p.vorname.trim()) out.push(fehler($(`#p${p.id}-vor`), `Vorname von Person ${n} fehlt.`));
@@ -600,12 +599,7 @@
         chips.slice(1).forEach((c) => c.setAttribute("aria-invalid", "true"));
         out.push(f);
       }
-      const e = L.einteilung(p);
-      if (e && e.volljaehrig) erwachsen = true;
     });
-    if (st.personen.length && st.personen.every((p) => L.einteilung(p)) && !erwachsen) {
-      out.push(fehler($(`#p${st.personen[0].id}-kat`), "Mindestens eine erwachsene Begleitperson (ab 18) muss mitkommen. Tragt sie hier ein."));
-    }
     return out;
   }
 

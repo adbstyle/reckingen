@@ -60,7 +60,6 @@ export function pruefen(a: unknown): Daten | string {
   });
   if (!personen.length) return "Keine Personen";
   if (personen.some((p) => !p.vorname || !kat(p) || !p.naechte.some(Boolean))) return "Angaben unvollständig";
-  if (!personen.some((p) => kat(p)!.volljaehrig)) return "Mindestens eine erwachsene Person";
   return {
     kontakt: { name: txt(k.name, 80), mail, telefon: txt(k.telefon, 30) },
     personen,

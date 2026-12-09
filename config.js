@@ -57,8 +57,8 @@ window.LAGER = {
 
   // Alterskategorien, wie sie im Anmeldeformular zur Auswahl stehen. Massgebend
   // ist das Alter am ersten Lagertag. Pro Kategorie: Punkte für Kost und Kult
-  // und Kurtaxe pro Nacht. volljaehrig: zählt als erwachsene Begleitperson
-  // (jede Anmeldung braucht mindestens eine). logis: false heisst kein eigenes
+  // und Kurtaxe pro Nacht. volljaehrig: nur zur Information (wird
+  // nicht geprüft, das Team liest die Anmeldungen selbst). logis: false heisst kein eigenes
   // Bett, also kein Logis, keine Nebenkosten und kein Schlafplatz in der
   // Belegung. Gleiche Liste in supabase/functions/anmeldung/lager.ts.
   kategorien: [

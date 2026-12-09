@@ -24,7 +24,6 @@ const faelle: unknown[] = [
   { kontakt: { name: "Rosa", mail: "rosa@example.ch" }, personen: [person("erwachsen")] },
   { kontakt: { name: "Rosa Keller", mail: "rosa@example" }, personen: [person("erwachsen")] },
   { kontakt: { name: "Rosa Keller", mail: " Rosa@Example.CH " }, personen: [] },
-  { kontakt: { name: "Rosa Keller", mail: "rosa@example.ch" }, personen: [person("kind")] },
   { kontakt: { name: "Rosa Keller", mail: "rosa@example.ch" }, personen: [person("erwachsen", [0, 0, 0, 0, 0, 0, 0])] },
   { kontakt: { name: "Rosa Keller", mail: "rosa@example.ch" }, personen: [person("gibtsnicht")] },
   { kontakt: { name: "Rosa\u0007 Keller", mail: "rosa@example.ch", telefon: "079" }, essen: "a\nb\u0001", personen: [person("jugendlich", [1, "1", 0, true, 0, 0, 0, 1]), person("kleinkind", [1], { bettwaesche: 1 })] },

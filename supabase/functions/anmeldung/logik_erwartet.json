@@ -84,32 +84,6 @@
      {
       "vorname": "Mia",
       "nachname": "Muster",
-      "kat": "kind",
-      "naechte": [
-       1,
-       1,
-       1,
-       1,
-       1,
-       1,
-       1
-      ],
-      "bettwaesche": false
-     }
-    ]
-   },
-   "ergebnis": "Mindestens eine erwachsene Person"
-  },
-  {
-   "eingabe": {
-    "kontakt": {
-     "name": "Rosa Keller",
-     "mail": "rosa@example.ch"
-    },
-    "personen": [
-     {
-      "vorname": "Mia",
-      "nachname": "Muster",
       "kat": "erwachsen",
       "naechte": [
        0,

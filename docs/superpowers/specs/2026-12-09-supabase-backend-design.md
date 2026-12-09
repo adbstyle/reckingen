@@ -48,7 +48,7 @@ Die Seite spricht nur mit `LAGERLOGIK.speicher` in `lager.js` (`senden`, `laden`
 
 Folgende Regeln aus `backend/Code.gs` werden 1:1 übernommen:
 
-- Prüfung und Bereinigung der Eingaben (`pruefen_`): Mail-Muster, Vor- und Nachname, höchstens 12 Personen, Längen, Steuerzeichen, mindestens eine volljährige Person, jede Person mit Kategorie und mindestens einer Nacht.
+- Prüfung und Bereinigung der Eingaben (`pruefen_`): Mail-Muster, Vor- und Nachname, höchstens 12 Personen, Längen, Steuerzeichen, jede Person mit Kategorie und mindestens einer Nacht.
 - Honeypot `website_url`: still verwerfen und eine Schein-Antwort geben.
 - Eine aktive Buchung pro Mailadresse. Bei einer zweiten Anmeldung kommt `mail-vorhanden`, und die bestehende Nummer geht per Mail raus (höchstens einmal pro Adresse und 10 Minuten).
 - Buchungsnummer `R27-XXXXXX` aus dem Alphabet ohne 0/O/1/I/L, kryptografisch zufällig, eindeutig.
