@@ -49,7 +49,7 @@ create table public.mails (
   an        text not null,
   betreff   text not null,
   text      text not null,
-  status    text not null default 'offen' check (status in ('offen', 'unterwegs', 'gesendet', 'fehlgeschlagen')),
+  status    text not null default 'offen' check (status in ('offen', 'unterwegs', 'gesendet', 'fehlgeschlagen', 'ersetzt')),
   versuche  int not null default 0,
   naechster timestamptz not null default now(),
   fehler    text

@@ -28,7 +28,7 @@ zu langsam (4–7 Sekunden pro Anmeldung). Warum und wie umgebaut wurde:
 | Funktion «anmeldung» | [supabase/functions/anmeldung/](supabase/functions/anmeldung/) | Anmelden, Ändern, Abmelden, Team-Ansicht, Mails in die Warteschlange und verschicken. Regeln und Mailtexte in `logik.ts`, Lagerdaten in `lager.ts`. |
 | Mail-Skript | Apps Script «Reckingen 27 Mailversand», [backend/mail/](backend/mail/) | Verschickt fertige Mails über Gmail. Kennt keine Anmeldungen. |
 | Nachholen | pg_cron alle 10 Minuten | Mails, die nicht rausgingen, nochmals versuchen (bis 5 Mal). |
-| Wachhalten | [.github/workflows/wachhalten.yml](.github/workflows/wachhalten.yml) | Täglicher Abruf, damit das Gratisprojekt nicht einschläft. |
+| Wachhalten | [.github/workflows/wachhalten.yml](.github/workflows/wachhalten.yml) | Täglicher Abruf, damit das Gratisprojekt nicht einschläft. Braucht die Repo-Variablen `SUPABASE_PROJEKT` und `SUPABASE_SCHLUESSEL`. |
 
 ## Einrichten (einmalig)
 
@@ -63,10 +63,27 @@ Supabase-Dashboard unter **Table Editor → einstellungen**.
   lokales Postgres durch (Anleitung oben in der Datei). Hochladen mit der
   Supabase-CLI (`supabase functions deploy anmeldung`; `supabase/config.toml`
   schaltet die JWT-Prüfung ab, die Funktion prüft selbst) oder durch Claude.
-- **Lagerdaten jedes Jahr:** `config.js`, `supabase/functions/anmeldung/lager.ts`
-  und die Tabelle `public.lager` (von, Nächte) müssen zusammenpassen. Der Test
-  prüft das.
+- **Lagerdaten jedes Jahr:** `config.js` und `supabase/functions/anmeldung/lager.ts`
+  anpassen (der Test vergleicht sie), dazu in der Datenbank die Tabelle
+  `public.lager` im SQL-Editor nachführen, zum Beispiel
+  `update public.lager set von = '2028-07-29', naechte = 7, ohne_bett = '{kleinkind}';`.
+  Die Migration `001_anmeldung.sql` nicht ändern, sie ist schon eingespielt.
+  Neue Kategorien ohne eigenes Bett (`logis: false`) gehören in `ohne_bett`.
 - **Mail-Skript:** `backend/mail/deploy.sh` lädt es hoch, die Adresse bleibt gleich.
+
+## Seite umstellen
+
+In `config.js`:
+
+```js
+anmeldung: {
+  modus: "supabase",
+  projekt: "https://<ref>.supabase.co",
+  schluessel: "<öffentlicher Schlüssel (publishable/anon)>",
+},
+```
+
+Der öffentliche Schlüssel darf ins Repo, er öffnet nur `belegung()`.
 
 ## Vor dem Livegang
 
@@ -89,10 +106,12 @@ Beispieldaten.
 ## Grenzen
 
 - **Mail-Kontingent:** Gmail erlaubt rund 100 Empfänger pro Tag. Wird es knapp, kommen die Team-Kopien später; Mails an Familien haben Vorrang.
-- **Mails kommen ein paar Sekunden nach der Bestätigung.** Das Mail-Skript verschickt dieselbe Mail nie zweimal. Geht eine auch nach 5 Versuchen nicht raus, steht sie in der Team-Ansicht unter «Mails, die nicht rausgingen».
+- **Mails kommen ein paar Sekunden nach der Bestätigung.** Das Mail-Skript merkt sich jede verschickte Mail zwei Tage lang und schickt sie in dieser Zeit nicht nochmals. Geht eine auch nach 5 Versuchen nicht raus, steht sie in der Team-Ansicht unter «Mails, die nicht rausgingen».
 - **`anmeldeschluss`** in `lager.ts`: danach keine neuen Anmeldungen mehr, Ändern und Abmelden geht weiter.
-- **`maxNeuProStunde`:** höchstens 30 neue Anmeldungen pro Stunde (Schutz gegen Bots).
-- **Fehlversuche:** 10 falsche Kombinationen von Nummer und Mail pro Adresse, dann eine Stunde Pause. Team-Passwort: 20 Fehlversuche, dann 15 Minuten Pause.
+- **`maxNeuProStunde`:** höchstens 30 neue Anmeldungen pro Stunde insgesamt und 10 pro Gerät (Schutz gegen Bots).
+- **Änderungen:** werden immer gespeichert, Mails dazu gehen höchstens 5 pro Buchung und Stunde raus. Eine noch nicht verschickte Mail an die Familie fällt weg, wenn eine neuere kommt.
+- **Team-Kopie:** höchstens 20 Adressen in `team_mails`.
+- **Fehlversuche:** 10 falsche Kombinationen von Nummer und Mail pro Adresse und Gerät (50 insgesamt), dann eine Stunde Pause. Team-Passwort: 20 Fehlversuche pro Gerät (200 insgesamt), dann 15 Minuten Pause.
 - **Wer ist angemeldet?** Wer eine Mailadresse ins Formular tippt, sieht, ob es dazu schon eine Anmeldung gibt. Das ist der Preis für «eine Buchung pro Mail». Die Nummer selbst geht immer nur an die Mailadresse.
 
 ## Datenschutz

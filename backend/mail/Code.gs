@@ -12,7 +12,7 @@
 
 const ABSENDER = 'Lisa und Angelika, Reckingen 27';
 const ANTWORT_AN = 'lisa.anrig@proton.me';
-const MAX_EMPFAENGER = 5;   // Team-Kopie geht an mehrere, sonst eine Adresse
+const MAX_EMPFAENGER = 20;  // Team-Kopie geht an mehrere, sonst eine Adresse
 const RESERVE_TEAM = 5;     // Team-Kopien nur, wenn danach noch so viele Mails übrig sind
 
 function doPost(e) {
@@ -31,17 +31,40 @@ function doPost(e) {
   // Gleiche Kennung schon verschickt (Antwort ging unterwegs verloren): nicht nochmals.
   const kennung = typeof b.kennung === 'string' ? 'g:' + b.kennung.slice(0, 60) : '';
   const cache = CacheService.getScriptCache();
-  if (kennung && cache.get(kennung)) return antwort_({ ok: true, doppelt: true });
+  if (kennung && (cache.get(kennung) || schonGesendet_(kennung))) return antwort_({ ok: true, doppelt: true });
   try {
     const rest = MailApp.getRemainingDailyQuota();
     if (rest < an.length + (b.art === 'team' ? RESERVE_TEAM : 0)) return antwort_({ ok: false, grund: 'kontingent' });
     MailApp.sendEmail({ to: an.join(','), subject: betreff, body: text, name: ABSENDER, replyTo: ANTWORT_AN });
-    if (kennung) cache.put(kennung, '1', 21600);  // 6 Stunden, länger als alle Wiederholungen
-    return antwort_({ ok: true });
   } catch (err) {
     console.error('Mail fehlgeschlagen: ' + err);
     return antwort_({ ok: false, grund: 'gmail: ' + String(err && err.message || err).slice(0, 200) });
   }
+  // Verschickt ist verschickt: ein Fehler beim Merken darf nicht zu «nochmals» führen.
+  // Cache und Skripteigenschaften, weil der Cache Einträge früher verlieren kann.
+  if (kennung) {
+    try { cache.put(kennung, '1', 21600); } catch (err) { console.error('Cache: ' + err); }
+    try { merken_(kennung); } catch (err) { console.error('Eigenschaften: ' + err); }
+  }
+  return antwort_({ ok: true });
+}
+
+// Merkt sich die Kennungen der letzten 2 Tage in den Skripteigenschaften.
+function merken_(kennung) {
+  const sperre = LockService.getScriptLock();
+  sperre.waitLock(10000);
+  try { merkenOhneSperre_(kennung); } finally { sperre.releaseLock(); }
+}
+function merkenOhneSperre_(kennung) {
+  const props = PropertiesService.getScriptProperties();
+  const jetzt = Date.now();
+  const alle = JSON.parse(props.getProperty('GESENDET') || '{}');
+  Object.keys(alle).forEach((k) => { if (jetzt - alle[k] > 2 * 86400000) delete alle[k]; });
+  alle[kennung] = jetzt;
+  props.setProperty('GESENDET', JSON.stringify(alle));
+}
+function schonGesendet_(kennung) {
+  return Object.prototype.hasOwnProperty.call(JSON.parse(PropertiesService.getScriptProperties().getProperty('GESENDET') || '{}'), kennung);
 }
 
 function doGet() { return antwort_({ ok: true, hinweis: 'Mailversand Reckingen 27' }); }

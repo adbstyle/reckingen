@@ -104,6 +104,35 @@ Deno.test({
       assertEquals([z.lfd, z.n], [1, 1]);
     });
 
+    await t.step("viele Änderungen: gespeichert, aber höchstens 5 Mails pro Stunde", async () => {
+      // Schon 1 Änderung oben; 6 weitere.
+      const vorher = (await sql`select count(*)::int n from public.mails where nummer = ${nr}`)[0].n;
+      for (let i = 0; i < 6; i++) assertEquals((await post({ aktion: "senden", nummer: nr, anmeldung: anmeldung("rosa@example.ch", [person("erwachsen", [1, 1, 1, 1, 1, 1, 1], "M" + i)]) })).ok, true);
+      const nachher = (await sql`select count(*)::int n from public.mails where nummer = ${nr}`)[0].n;
+      assertEquals(nachher - vorher, 4 * 2); // Änderungen 2 bis 5 mit Mail, 6 und 7 ohne
+      const [z] = await sql`select daten->'personen'->0->>'vorname' v from public.anmeldungen where nummer = ${nr}`;
+      assertEquals(z.v, "M5");
+      await sql`delete from public.zaehler where schluessel like 'aend:%'`;
+    });
+
+    await t.step("überholte Mail an die Familie wird nicht mehr verschickt", async () => {
+      await sql`insert into public.mails (nummer, art, an, betreff, text, naechster) values (${nr}, 'teilnehmende', 'rosa@example.ch', 'alt', 'alt', now() + interval '1 hour')`;
+      await post({ aktion: "senden", nummer: nr, anmeldung: anmeldung("rosa@example.ch") });
+      const [m] = await sql`select status from public.mails where betreff = 'alt'`;
+      assertEquals(m.status, "ersetzt");
+      await sql`delete from public.zaehler where schluessel like 'aend:%'`;
+    });
+
+    await t.step("neue Anmeldungen: höchstens 10 pro Gerät und Stunde", async () => {
+      const von = (i: number) => fetch(FN, { method: "POST", headers: { "x-forwarded-for": "10.9.9.9" }, body: JSON.stringify({ aktion: "senden", anmeldung: anmeldung(`ip${i}@example.ch`) }) }).then((r) => r.json());
+      const r: any[] = [];
+      for (let i = 0; i < 11; i++) r.push(await von(i));
+      assertEquals(r.filter((x) => x.ok).length, 10);
+      assertEquals(r[10].grund, "fehler");
+      await sql`update public.anmeldungen set status = 'storniert' where mail like 'ip%@example.ch'`;
+      await sql`delete from public.zaehler where schluessel like 'neu%'`;
+    });
+
     await t.step("Honeypot: Schein-Antwort, nichts gespeichert", async () => {
       const r = await post({ aktion: "senden", anmeldung: { ...anmeldung("bot@example.ch"), website_url: "http://spam" } });
       assertEquals([r.ok, r.nummer], [true, "R00-000000"]);
@@ -216,13 +245,18 @@ Deno.test({
       assert(r.anmeldungen.length >= 6);
       assert(r.anmeldungen.some((a: any) => a.status === "storniert"));
       // 25 falsche gleichzeitig: genau bis 20 gezählt, der Rest abgewiesen.
-      await sql`delete from public.zaehler where schluessel = 'pw'`;
+      await sql`delete from public.zaehler where schluessel like 'pw%'`;
       const viele = await Promise.all(Array.from({ length: 25 }, () => post({ aktion: "team", passwort: "falsch" })));
       assertEquals(viele.filter((x) => x.grund === "passwort").length, 20);
       assertEquals(viele.filter((x) => x.grund === "zu-viele-versuche").length, 5);
-      assertEquals((await sql`select n from public.zaehler where schluessel = 'pw'`)[0].n, 20);
+      assertEquals((await sql`select n from public.zaehler where schluessel = 'pw:?'`)[0].n, 20);
       assertEquals((await post({ aktion: "team", passwort: "test-passwort" })).grund, "zu-viele-versuche");
-      await sql`delete from public.zaehler where schluessel = 'pw'`;
+      // Anderes Gerät kommt noch rein, bis 200 insgesamt.
+      const vonAnders = () => fetch(FN, { method: "POST", headers: { "x-forwarded-for": "10.0.0.9" }, body: JSON.stringify({ aktion: "team", passwort: "test-passwort" }) }).then((r) => r.json());
+      assertEquals((await vonAnders()).ok, true);
+      await sql`update public.zaehler set n = 200 where schluessel = 'pw'`;
+      assertEquals((await vonAnders()).grund, "zu-viele-versuche");
+      await sql`delete from public.zaehler where schluessel like 'pw%'`;
     });
 
     await t.step("anonymer Zugriff: keine Personendaten, nur belegung()", async () => {

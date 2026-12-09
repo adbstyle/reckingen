@@ -38,6 +38,11 @@ Deno.test("LAGER stimmt mit config.js überein", () => {
   vm.runInContext(lies("config.js"), ctx);
   const C = ctx.window.LAGER;
   assertEquals(C.plaetze, LAGER.plaetze);
+  assertEquals(C.titel, LAGER.titel);
+  assertEquals(C.von, LAGER.von);
+  assertEquals((Date.parse(C.bis) - Date.parse(C.von)) / 86_400_000, LAGER.naechte);
+  assertEquals(C.anmeldeschluss || "", LAGER.anmeldeschluss);
+  assertEquals(!!C.provisorisch, LAGER.provisorisch);
   assertEquals(Array.from(C.belegtProNacht || []).map(Number), LAGER.vonHand);
   assertEquals(JSON.parse(JSON.stringify(C.kategorien.map((k: any) => [k.key, k.punkte, k.kurtaxe, !!k.volljaehrig, k.logis !== false]))),
     LAGER.kategorien.map((k) => [k.key, k.punkte, k.kurtaxe, !!k.volljaehrig, k.logis !== false]));
