@@ -89,7 +89,7 @@ window.LAGER = {
 
   // Aktivitäten ohne Foto erscheinen kurz unter den Bildern.
   aktivitaeten: [
-    { titel: "Badi Reckingen", text: "Gleich neben dem Haus.", foto: "akt-badi" },
+    { titel: "Badi Reckingen", text: "Gleich neben dem Haus. Sie wird renoviert und ist im Sommer 2027 sehr wahrscheinlich noch zu.", foto: "akt-badi" },
     { titel: "Minigolf", text: "Nebenan, mit dem Reckinger Minigolf-Masters über sechs Tage.", foto: "akt-minigolf" },
     { titel: "Wandern", text: "Gemütlich oder streng, direkt ab Haus.", foto: "akt-wandern" },
     { titel: "Geschinersee", text: "Baden und SUP am Sandstrand.", foto: "akt-geschinersee" },
