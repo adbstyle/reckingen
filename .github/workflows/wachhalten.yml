@@ -1,6 +1,9 @@
-# Hält das Supabase-Gratisprojekt wach (pausiert sonst nach 7 Tagen ohne Zugriff)
-# und schaltet sich selbst wieder ein, damit GitHub den Zeitplan nach 60 Tagen
-# ohne Commits nicht abstellt. Schlägt der Abruf fehl, mailt GitHub dem Repo-Besitzer.
+# Hält das Supabase-Gratisprojekt wach (pausiert sonst nach 7 Tagen ohne Zugriff).
+# GitHub stellt geplante Abläufe in öffentlichen Repos nach 60 Tagen ohne
+# Repo-Aktivität ab. Darum doppelt gesichert: Der Ablauf schaltet sich selbst
+# wieder ein, und ist der letzte Commit älter als 30 Tage, schreibt er einen
+# kleinen Commit (.github/wachhalten.txt). Schlägt etwas fehl, mailt GitHub dem
+# Repo-Besitzer.
 #
 # Adresse und öffentlicher Schlüssel kommen aus den Repo-Variablen
 # SUPABASE_PROJEKT (https://<ref>.supabase.co) und SUPABASE_SCHLUESSEL, damit
@@ -11,9 +14,15 @@ on:
   schedule:
     - cron: "17 5 * * *"
   workflow_dispatch:
+    inputs:
+      commit:
+        description: "Commit auch schreiben, wenn der letzte jünger als 30 Tage ist (zum Testen)"
+        type: boolean
+        default: false
 
 permissions:
   actions: write
+  contents: write
 
 jobs:
   ping:
@@ -29,6 +38,22 @@ jobs:
             exit 1
           fi
           curl -fsS --retry 3 --retry-delay 20 --max-time 30 "$PROJEKT/rest/v1/rpc/belegung?apikey=$SCHLUESSEL"
+      - name: Repo aktiv halten (Commit, wenn der letzte älter als 30 Tage ist)
+        if: always()
+        uses: actions/checkout@v4
+      - name: Commit schreiben
+        if: always()
+        run: |
+          alter=$(( $(date +%s) - $(git log -1 --format=%ct) ))
+          if [ "$alter" -lt $((30 * 86400)) ] && [ "${{ inputs.commit }}" != "true" ]; then
+            echo "Letzter Commit vor $((alter / 86400)) Tagen, nichts zu tun."; exit 0
+          fi
+          date -u +%F > .github/wachhalten.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/wachhalten.txt
+          git commit -m "Wachhalten: $(date -u +%F)"
+          git push
       - name: Zeitplan aktiv halten
         if: always()
         env:
