@@ -87,7 +87,7 @@
   /* ---------- Entwurf (geht beim Neuladen nicht verloren) ---------- */
 
   function entwurfSpeichern() {
-    if (st.modus !== "neu" || !st.beruehrt) return;
+    if (st.modus !== "neu" || !st.beruehrt || st.entwurfAus) return;
     try {
       localStorage.setItem(ENTWURF, JSON.stringify({
         kontakt: st.kontakt, personen: st.personen, essen: st.essen, bemerkung: st.bemerkung,
@@ -200,7 +200,8 @@
     if (st.modus === "aendern") {
       form.append(el("div", { class: "anm-edit" },
         el("p", {}, "Ihr ändert die Anmeldung ", el("strong", { text: st.nummer }), "."),
-        el("button", { type: "button", class: "linkbtn", text: "Abbrechen", onclick: abbrechen })));
+        el("button", { type: "button", class: "linkbtn", text: "Abbrechen", onclick: abbrechen }),
+        el("button", { type: "button", class: "linkbtn linkbtn--danger", text: "Ganze Anmeldung abmelden", onclick: abmeldenFragen })));
     }
 
     // 1. Kontakt
@@ -263,7 +264,7 @@
     const sum = el("section", { class: "anm-sum", "aria-labelledby": "sumH" },
       el("h3", { id: "sumH", text: "Eure Anmeldung" }),
       el("p", { class: "anm-sum__wer", id: "sumWer" }),
-      el("ol", { class: "anm-sum__naechte", id: "sumNaechte", "aria-label": "Personen pro Nacht" }),
+      el("ol", { class: "anm-sum__naechte", id: "sumNaechte", "aria-label": "Betten pro Nacht" }),
       el("p", { class: "receipt__total" }, el("span", { class: "receipt__ca", text: "ca." }), " ", el("span", { id: "sumTotal" })),
       el("p", { class: "receipt__range", id: "sumRange" }),
       el("dl", { class: "receipt__lines", id: "sumLines" }),
@@ -376,7 +377,7 @@
     if (vorlage) {
       p.nachname = vorlage.nachname; p.autoNach = !!vorlage.autoNach; p.vorschlagNach = !!vorlage.nachname;
       p.naechte = vorlage.naechte.slice();
-      p.bettwaesche = !!vorlage.bettwaesche;
+      // Bettwäsche bewusst nicht übernehmen: kostet extra und gilt oft nur für eine Person.
       // Nur wenn nicht alle Nächte gewählt sind, ist die Übernahme eine Überraschung.
       if (!p.naechte.every(Boolean)) p.naechteVon = vorlage.vorname.trim() || `Person ${st.personen.length}`;
     }
@@ -532,8 +533,8 @@
       const li = el("li", { class: "sn" + (zuviel ? " is-full" : g[i] ? " is-on" : "") },
         el("span", { class: "sn__tag", "aria-hidden": "true", text: L.TAGE[L.tag(i).getDay()] }),
         el("span", { class: "sn__zahl", "aria-hidden": "true", text: String(g[i]) }),
-        sr(`${L.nachtLang(i)}: ${g[i]} von euch, ${platzText}.`));
-      li.title = `${L.nachtLang(i)}: ${g[i]} von euch, ${platzText}`;
+        sr(`${L.nachtLang(i)}: ${g[i]} ${plural(g[i], "Bett", "Betten")} für euch, ${platzText}.`));
+      li.title = `${L.nachtLang(i)}: ${g[i]} ${plural(g[i], "Bett", "Betten")} für euch, ${platzText}`;
       return li;
     }));
 
@@ -604,19 +605,34 @@
     });
     if (st.personen.length && st.personen.every((p) => L.einteilung(p)) && !erwachsen) {
       out.push(fehler($(`#p${st.personen[0].id}-kat`), "Mindestens eine erwachsene Begleitperson (ab 18) muss mitkommen. Tragt sie hier ein."));
+    } else if (erwachsen) {
+      // Kinder brauchen in jeder ihrer Nächte jemanden ab 18 aus derselben Anmeldung.
+      const gross = (p) => { const e = L.einteilung(p); return !!(e && e.volljaehrig); };
+      const allein = [];
+      for (let i = 0; i < N; i++) {
+        if (st.personen.some((p) => p.naechte[i] && gross(p))) continue;
+        if (st.personen.some((p) => p.naechte[i] && L.einteilung(p))) allein.push(i);
+      }
+      if (allein.length) {
+        const kind = st.personen.find((p) => !gross(p) && allein.some((i) => p.naechte[i]));
+        const chips = $$(`.pers[data-id="${kind.id}"] [data-nacht]`);
+        const wer = kind.vorname.trim() || `Person ${st.personen.indexOf(kind) + 1}`;
+        out.push(fehler(chips[allein[0]] || chips[0],
+          `${wer}: In ${plural(allein.length, "der Nacht", "den Nächten")} ${allein.map(L.nachtKurz).join(", ")} ist keine erwachsene Begleitperson aus eurer Anmeldung dabei. Kinder brauchen in jeder Nacht eine.`));
+      }
     }
     return out;
   }
 
-  function fehlerListe(liste) {
+  function fehlerListe(liste, titel) {
     const box = $("#anmFehler");
     box.replaceChildren(
-      el("h3", { id: "anmFehlerH", text: liste.length === 1 ? "Eine Angabe fehlt noch" : `${liste.length} Angaben fehlen noch` }),
+      el("h3", { id: "anmFehlerH", text: titel || (liste.length === 1 ? "Eine Angabe fehlt noch" : `${liste.length} Angaben fehlen noch`) }),
       el("ul", {}, liste.map((f) => el("li", {},
         el("a", { href: `#${f.input.id}`, text: f.text, onclick: (ev) => { ev.preventDefault(); f.input.focus(); f.input.scrollIntoView({ block: "center", behavior: reduceMotion() ? "auto" : "smooth" }); } })))));
     box.hidden = false;
   }
-  function fehlerZeigen(liste) { fehlerListe(liste); $("#anmFehler").focus(); }
+  function fehlerZeigen(liste, titel) { fehlerListe(liste, titel); $("#anmFehler").focus(); }
 
   /* ---------- Absenden ---------- */
 
@@ -669,9 +685,12 @@
       if (status) status.textContent = "";
     }
 
-    if (r && r.ok && r.bestaetigen) { zeigeFastGeschafft(d); return; }
+    // Die Angaben liegen jetzt beim Server: Entwurf aus dem Browser löschen, damit sie
+    // auf einem geteilten Gerät nicht für die nächste Person im Formular stehen.
+    if (r && r.ok && r.bestaetigen) { entwurfLoeschen(); st.entwurfAus = true; zeigeFastGeschafft(d); return; }
     if (r && r.ok) {
-      entwurfLoeschen();
+      // Nur eine neue Anmeldung «besitzt» den Entwurf; eine Änderung lässt ihn stehen.
+      if (st.modus === "neu") entwurfLoeschen();
       if (Array.isArray(r.warteliste)) d.warteliste = r.warteliste;
       zeigeBestaetigung(r.nummer, d, r.neu, r);
       belegungNeu();
@@ -679,7 +698,8 @@
     }
     if (r && r.grund === "mail-vorhanden") { zeigeMailVorhanden(d.kontakt.mail, r.simMail); return; }
     if (r && r.grund === "link-unterwegs") {
-      fehlerZeigen([{ input: $("#kMail"), text: "An diese Adresse haben wir eben einen Link zum Bestätigen geschickt. Bestätigt damit und ändert danach mit der Buchungsnummer. Oder schickt in 10 Minuten nochmals ab, dann kommt ein neuer Link mit diesen Angaben." }]);
+      fehlerZeigen([{ input: $("#kMail"), text: "An diese Adresse haben wir eben einen Link zum Bestätigen geschickt. Bestätigt mit diesem Link und ändert danach mit der Buchungsnummer, was nicht stimmt. Oder schickt in 10 Minuten nochmals ab, dann kommt ein neuer Link mit diesen Angaben." }],
+        "Der Link ist schon unterwegs");
       return;
     }
     if (r && r.grund === "nicht-gefunden") {
@@ -749,12 +769,12 @@
       r && r.mailFehler
         ? el("p", { class: "receipt__warn ok__warn", text: "Die Mail an euch konnte gerade nicht verschickt werden. Notiert euch die Buchungsnummer, wir melden uns." })
         : neu
-          ? el("p", {}, `Wir schicken sie euch in den nächsten Minuten an ${d.kontakt.mail}. Mit Buchungsnummer und Mailadresse könnt ihr die Anmeldung später ändern.`)
+          ? el("p", {}, `Wir schicken sie euch in den nächsten Minuten an ${d.kontakt.mail}. Mit Buchungsnummer und Mailadresse könnt ihr die Anmeldung später ändern oder abmelden.`)
           : el("p", {}, `Wir schicken euch die geänderten Angaben in den nächsten Minuten an ${d.kontakt.mail}.`),
       personenListe(d.personen),
       L.wartelisteText(d) ? el("p", { class: "receipt__warn ok__warn", text: L.wartelisteText(d) }) : null,
       el("div", { class: "ok__aktionen" },
-        el("button", { type: "button", class: "btn btn--quiet", text: "Anmeldung ändern", onclick: () => ladenUndAendern(nummer, d.kontakt.mail) })),
+        el("button", { type: "button", class: "btn btn--quiet", text: "Ändern oder abmelden", onclick: () => ladenUndAendern(nummer, d.kontakt.mail) })),
       simMailVorschau(r && r.simMail));
     bereich().replaceChildren(box);
     st.modus = "neu"; st.nummer = null; st.original = null; st.beruehrt = false; st.personenBeruehrt = false;
@@ -766,19 +786,19 @@
     return el("ul", { class: "ok__liste" }, personen.map((p) => {
       const e = L.einteilung(p);
       const gruppe = e ? (e.hinweis ? `${e.titel}, ${e.hinweis}` : e.titel) : "?";
-      return el("li", {}, el("strong", { text: `${p.vorname} ${p.nachname}`.trim() }), ` (${gruppe}), ${L.zeitraum(p)}${p.bettwaesche ? ", Bettwäsche" : ""}`);
+      return el("li", {}, el("strong", { text: `${p.vorname} ${p.nachname}`.trim() }), ` (${gruppe}), ${L.naechteText(p)}${p.bettwaesche ? ", Bettwäsche" : ""}`);
     }));
   }
 
-  // Neu angemeldet: Die Mail mit dem Link ist unterwegs. Der Entwurf bleibt,
-  // falls sie die Angaben korrigieren und nochmals abschicken.
+  // Neu angemeldet: Die Mail mit dem Link ist unterwegs. Die Angaben bleiben nur
+  // im offenen Formular (nicht im Browser-Speicher), falls die Mail falsch war.
   function zeigeFastGeschafft(d) {
     intro.hidden = true;
     const h = el("h3", { class: "ok__titel", text: "Fast geschafft: Bitte bestätigt eure Anmeldung." });
     const box = el("div", { class: "ok" },
       h,
       el("p", {}, `Wir haben euch eine Mail an ${d.kontakt.mail} geschickt. Klickt auf den Link darin. Erst dann ist eure Anmeldung fest, und ihr bekommt die Buchungsnummer.`),
-      el("p", { class: "fine", text: "Keine Mail da? Schaut im Spam-Ordner nach. Der Link gilt 7 Tage. Falsche Mailadresse? Korrigiert sie und schickt nochmals ab. Andere Angaben ändert ihr nach dem Bestätigen mit der Buchungsnummer." }),
+      el("p", { class: "fine", text: "Keine Mail da? Schaut im Spam-Ordner nach. Der Link gilt 7 Tage. Falsche Mailadresse? Korrigiert sie und schickt nochmals ab. Stimmt sonst etwas nicht, bestätigt trotzdem und ändert es danach mit der Buchungsnummer." }),
       el("div", { class: "ok__aktionen" },
         el("button", { type: "button", class: "btn btn--quiet", text: "Mailadresse korrigieren", onclick: () => zeigeFormular(() => fokusAuf($("#kMail"))) })));
     bereich().replaceChildren(box);
@@ -804,7 +824,7 @@
         a.essen ? el("p", {}, `Essen: ${a.essen}`) : null,
         a.bemerkung ? el("p", {}, `Bemerkung: ${a.bemerkung}`) : null,
         el("div", { class: "ok__aktionen" }, knopf),
-        el("p", { class: "fine", text: "Erst mit dem Klick ist die Anmeldung fest. Stimmt etwas nicht, oder habt ihr euch gar nicht angemeldet? Dann nicht bestätigen. Die Anmeldung verfällt nach 7 Tagen von selbst." }));
+        el("p", { class: "fine", text: "Erst mit dem Klick ist die Anmeldung fest. Stimmt etwas nicht? Bestätigt trotzdem und ändert es danach mit der Buchungsnummer aus der nächsten Mail. Habt ihr euch gar nicht angemeldet? Dann nicht bestätigen, die Anmeldung verfällt nach 7 Tagen von selbst." }));
       knopf.addEventListener("click", async () => {
         knopf.disabled = true; knopf.textContent = "Wird bestätigt …"; box.setAttribute("aria-busy", "true");
         let r2;
@@ -1018,7 +1038,7 @@
 
   function zurueckZumFormular() {
     if (sendet) return;
-    st.modus = "neu"; st.nummer = null; st.original = null; st.snapshot = null;
+    st.modus = "neu"; st.nummer = null; st.original = null; st.snapshot = null; st.entwurfAus = false;
     st.kontakt = { name: "", mail: "", telefon: "" };
     st.essen = ""; st.bemerkung = ""; st.beruehrt = false; st.personenBeruehrt = false;
     linkZuruecksetzen();

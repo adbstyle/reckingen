@@ -93,6 +93,19 @@ export function zeitraum(p: Person) {
   return teile.join(" und ");
 }
 
+// Wie zeitraum, aber mit der Zahl der Nächte davor: «bis Di» liest sich sonst
+// leicht so, als wäre die Nacht auf Mittwoch dabei.
+export function naechteText(p: Person) {
+  const n = p.naechte.filter(Boolean).length;
+  return n === p.naechte.length ? zeitraum(p) : `${n} ${n === 1 ? "Nacht" : "Nächte"}, ${zeitraum(p)}`;
+}
+
+// Alterskategorie wie auf der Seite: «Erwachsen, ab 18» (ohne Klammer in der Klammer).
+const gruppe = (p: Person) => { const k = kat(p); return k ? (k.hinweis ? `${k.titel}, ${k.hinweis}` : k.titel) : "?"; };
+
+// Wie chf() auf der Seite (lager.js).
+const chf = (x: number) => "CHF " + new Intl.NumberFormat("de-CH", { maximumFractionDigits: 0 }).format(x);
+
 // Anmeldeschluss: bis und mit diesem Tag, Schweizer Zeit.
 export function geschlossen(jetzt = new Date()) {
   if (!LAGER.anmeldeschluss) return false;
@@ -168,16 +181,21 @@ function wartelisteText(a: Buchung) {
     " hat es im Moment nicht für alle Platz. Dafür seid ihr auf der Warteliste, wir melden uns.\n\n";
 }
 
+const personenZeilen = (a: Buchung) => a.personen.map((p) => `- ${`${p.vorname} ${p.nachname}`.trim()} (${gruppe(p)}), ` +
+  naechteText(p) + (p.bettwaesche ? ", Bettwäsche" : "")).join("\n");
+
 export function mailBestaetigung(a: Buchung, neu: boolean): Mail {
-  const zeilen = a.personen.map((p) => `- ${`${p.vorname} ${p.nachname}`.trim()} (${einteilung(p).text}), ` +
-    zeitraum(p) + (p.bettwaesche ? ", Bettwäsche" : ""));
+  const k = kosten(a.personen);
   return {
     betreff: `${neu ? "Anmeldung " : "Änderung "}${LAGER.titel}: ${a.nummer}`,
     text:
       `Hallo ${vorname(a)}\n\n` +
       (neu ? `Danke für eure Anmeldung für ${LAGER.titel}. Wir haben sie erhalten.` : `Eure Anmeldung für ${LAGER.titel} ist geändert.`) + "\n\n" +
       `Buchungsnummer: ${a.nummer}\n\n` +
-      zeilen.join("\n") + "\n\n" +
+      personenZeilen(a) + "\n\n" +
+      (a.essen ? `Essen: ${a.essen}\n\n` : "") +
+      (a.bemerkung ? `Bemerkung: ${a.bemerkung}\n\n` : "") +
+      `Geschätzte Kosten: ca. ${chf(Math.round(k.mitte / 10) * 10)} (zwischen ${chf(Math.floor(k.min / 10) * 10)} und ${chf(Math.ceil(k.max / 10) * 10)}). ` +
       "Abgerechnet wird nach dem Lager.\n\n" +
       wartelisteText(a) +
       (LAGER.provisorisch ? "Das Datum ist noch provisorisch. Wir melden uns, sobald es feststeht.\n\n" : "") +
@@ -202,7 +220,8 @@ export function mailNummer(a: Buchung): Mail {
 export function mailAbmeldung(a: Buchung): Mail {
   return {
     betreff: `Abmeldung ${LAGER.titel}: ${a.nummer}`,
-    text: `Hallo ${vorname(a)}\n\nEure Anmeldung ${a.nummer} ist abgemeldet. Schade, vielleicht klappt es nächstes Jahr.\n\nLiebe Grüsse\nLisa und Angelika`,
+    text: `Hallo ${vorname(a)}\n\nEure Anmeldung ${a.nummer} ist abgemeldet, mit allen Personen:\n\n${personenZeilen(a)}\n\n` +
+      "Schade, vielleicht klappt es nächstes Jahr.\n\nLiebe Grüsse\nLisa und Angelika",
   };
 }
 

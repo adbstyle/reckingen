@@ -48,11 +48,33 @@ Deno.test("warteliste: gleich wie die Google-Version, auch bei vollen Nächten",
 
 Deno.test("Mailtexte und Kosten: gleich wie die Google-Version", () => {
   const M = E.mails;
-  assertEquals(L.mailBestaetigung(M.buchung, true), M.neu);
-  assertEquals(L.mailBestaetigung(M.buchung, false), M.aenderung);
+  // Betreff der Buchungsmail ist gleich geblieben; der Text ist seit der Simulation
+  // vom 9.12.2026 ausführlicher (siehe nächster Test).
+  assertEquals(L.mailBestaetigung(M.buchung, true).betreff, M.neu.betreff);
+  assertEquals(L.mailBestaetigung(M.buchung, false).betreff, M.aenderung.betreff);
   assertEquals(L.mailNummer(M.buchung), M.nummer);
   assertEquals(L.kosten(E.kosten.personen), E.kosten.ergebnis);
   E.kosten.personen.forEach((p: L.Person, i: number) => assertEquals(L.zeitraum(p), E.kosten.zeitraum[i]));
+});
+
+Deno.test("Buchungs- und Abmeldemail: Nächte gezählt, Essen, Kosten, Personen", () => {
+  const ganz = [1, 1, 1, 1, 1, 1, 1];
+  const a = {
+    nummer: "R27-ABCDEF", warteliste: [], essen: "Mila keine Nüsse", bemerkung: "",
+    kontakt: { name: "Ruth Gerber", mail: "ruth@example.ch", telefon: "" },
+    personen: [
+      { vorname: "Ruth", nachname: "Gerber", kat: "erwachsen", naechte: ganz, bettwaesche: true },
+      { vorname: "Mila", nachname: "Gerber", kat: LAGER.kategorien.find((k) => k.logis === false)!.key, naechte: [1, 1, 1, 0, 0, 0, 0], bettwaesche: false },
+    ],
+  } as unknown as L.Buchung;
+  const m = L.mailBestaetigung(a, true).text;
+  assert(m.includes("- Ruth Gerber (Erwachsen, ab 18), die ganze Woche, Bettwäsche"), m);
+  assertMatch(m, /- Mila Gerber \([^()]+\), 3 Nächte, Sa 31\. Juli bis Di 3\. August\n/);
+  assert(m.includes("Essen: Mila keine Nüsse"));
+  assertMatch(m, /Geschätzte Kosten: ca\. CHF [\d’]+ \(zwischen CHF [\d’]+ und CHF [\d’]+\)\. Abgerechnet wird nach dem Lager\./);
+  assert(!m.includes("Bemerkung:"));
+  const ab = L.mailAbmeldung(a).text;
+  assert(ab.includes("- Ruth Gerber (Erwachsen, ab 18), die ganze Woche") && ab.includes("- Mila Gerber"), ab);
 });
 
 Deno.test("Mail zum Bestätigen: nur fester Text und Link, nichts aus dem Formular", () => {

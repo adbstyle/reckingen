@@ -73,6 +73,12 @@
     return teile.length ? teile.join(" und ") : "keine Nacht";
   }
 
+  // Mit der Zahl der Nächte davor, wie in den Mails: «3 Nächte, Sa 31. Juli bis Di 3. August».
+  function naechteText(p) {
+    const n = anzNaechte(p);
+    return n === N || !n ? zeitraum(p) : `${n} ${n === 1 ? "Nacht" : "Nächte"}, ${zeitraum(p)}`;
+  }
+
   /* ---------- Belegung ---------- */
 
   const aktive = (liste) => (liste || []).filter((a) => a && a.status !== "storniert");
@@ -244,7 +250,7 @@
     const k = kosten(a.personen);
     const zeilen = (a.personen || []).map((p) => {
       const e = einteilung(p);
-      return `- ${p.vorname} ${p.nachname || ""}`.trimEnd() + ` (${e ? e.text : "?"}), ${zeitraum(p)}` +
+      return `- ${p.vorname} ${p.nachname || ""}`.trimEnd() + ` (${e ? (e.hinweis ? `${e.titel}, ${e.hinweis}` : e.titel) : "?"}), ${naechteText(p)}` +
         (p.bettwaesche ? ", Bettwäsche" : "");
     });
     return {
@@ -462,7 +468,7 @@
 
   window.LAGERLOGIK = {
     N, JAHR, VON, BIS, A, TAGE, TAGE_LANG, MONATE, tag, iso, kurz, nachtKurz, nachtLang,
-    KATS, einteilung, mitBett, naechteVon, anzNaechte, zeitraum,
+    KATS, einteilung, mitBett, naechteVon, anzNaechte, zeitraum, naechteText,
     aktive, belegungAus, grundBelegung, logisPreis, kosten, STUFEN,
     wlSet, wartelisteFuer, wartelisteText, nurWarteliste, zelle, namen,
     uebernachtungen, uebernachtungenTSV,
