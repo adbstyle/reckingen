@@ -308,10 +308,11 @@
   //   { ok: false, grund: "mail-vorhanden" }  Mail hat schon eine Buchung, Nummer ist per Mail unterwegs
   //   { ok: false, grund: "nicht-gefunden" }  Nummer und Mail passen nicht zusammen
   //   { ok: false, grund: "fehler", text }    technischer Fehler
-  async function holen(url, opts) {
+  // Apps Script braucht beim Kaltstart mit Sperre und Mailversand gut 30 s.
+  async function holen(url, opts, wartenMs = 25000) {
     if (!URL_SHEET) throw new Error("Keine Adresse für die Anmeldungen eingestellt");
     const ctrl = new AbortController();
-    const t = setTimeout(() => ctrl.abort(), 25000);
+    const t = setTimeout(() => ctrl.abort(), wartenMs);
     try {
       const r = await fetch(url, { ...opts, signal: ctrl.signal, redirect: "follow" });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -319,9 +320,10 @@
     } finally { clearTimeout(t); }
   }
   // text/plain: keine Vorabfrage (CORS), Apps Script liest den Text als JSON.
-  const post = (body) => holen(URL_SHEET, {
+  // Nur «senden» wartet länger (Kaltstart, Sperre, Mail); die anderen bleiben bei 25 s.
+  const post = (body, wartenMs) => holen(URL_SHEET, {
     method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body),
-  });
+  }, wartenMs);
 
   const speicher = {
     modus: MODUS,
@@ -330,8 +332,12 @@
       const daten = JSON.parse(JSON.stringify(anm));
       daten.kontakt.mail = normMail(daten.kontakt.mail);
       if (MODUS === "sheet") {
-        try { return await post({ aktion: "senden", nummer: nummer || "", anmeldung: daten }); }
-        catch (e) { return { ok: false, grund: "fehler", text: String(e.message || e) }; }
+        try { return await post({ aktion: "senden", nummer: nummer || "", anmeldung: daten }, 60000); }
+        catch (e) {
+          // Abbruch nach Wartezeit: Der Server hat vielleicht trotzdem gespeichert.
+          if (e && e.name === "AbortError") return { ok: false, grund: "keine-antwort", text: "keine Antwort" };
+          return { ok: false, grund: "fehler", text: String(e.message || e) };
+        }
       }
       await new Promise((r) => setTimeout(r, 450)); // fühlt sich an wie ein Server
       const l = sim.alle();

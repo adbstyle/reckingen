@@ -197,8 +197,9 @@ a { color: var(--berry); }
 .btn.is-busy { opacity: 1; cursor: progress; display: inline-flex; align-items: center; justify-content: center; gap: 0.6em; }
 .btn.is-busy::before { content: ""; width: 1em; height: 1em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: dreh 0.8s linear infinite; }
 @keyframes dreh { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .btn.is-busy::before { animation-duration: 2.4s; } }
-form.is-sendet .pers, form.is-sendet .fld, form.is-sendet fieldset { opacity: 0.55; pointer-events: none; transition: opacity 0.2s; }
+/* Ohne Bewegung wäre der Ring nur ein stehendes Symbol; der Text reicht. */
+@media (prefers-reduced-motion: reduce) { .btn.is-busy::before { display: none; } }
+form.is-sendet [inert] { opacity: 0.55; transition: opacity 0.2s; }
 .anm-status { margin: 0.6rem 0 0; font-weight: 600; }
 .anm-status:empty { display: none; }
 
@@ -601,7 +602,6 @@ fieldset { min-inline-size: 0; }
   padding: 0;
   margin-bottom: 0.9rem;
 }
-.anm-sec__hint { margin: -0.4rem 0 0.2rem; color: var(--muted); font-size: var(--step--1); max-width: 60ch; }
 
 .fld { display: grid; gap: 0.3rem; min-width: 0; align-content: start; }
 .fld__label { font-weight: 600; font-size: var(--step--1); }

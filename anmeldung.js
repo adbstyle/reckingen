@@ -222,7 +222,6 @@
     const add = el("button", { type: "button", class: "btn btn--quiet anm-add", id: "anmAdd", text: "Person hinzufügen", onclick: personDazu });
     const personen = el("fieldset", { class: "anm-sec" },
       el("legend", { text: "Wer kommt mit?" }),
-      el("p", { class: "anm-sec__hint", text: `Jede Person mit ihrem Alter am ersten Lagertag, dem ${STICHTAG}. Danach richten sich Kurtaxe und Punkte. Mit den Punkten teilen wir am Schluss Essen, Getränke und Ausflüge auf, das nennen wir «Kost und Kult». Bei den Nächten nur ankreuzen, wann jemand im Haus schläft.` }),
       liste, add,
       el("p", { class: "fine", id: "anmMax", tabindex: "-1", hidden: true, text: `Mehr als ${MAX_PERSONEN} Personen? Macht zwei Anmeldungen oder schreibt uns.` }));
 
@@ -233,8 +232,8 @@
     bem.value = st.bemerkung;
     const wuensche = el("fieldset", { class: "anm-sec" },
       el("legend", { text: "Essen und Wünsche" }),
-      feld("Allergien und Ernährung", essen, "Zum Beispiel: Mia vegetarisch, Jon keine Nüsse"),
-      feld("Was wir sonst wissen sollten", bem, "Kinderbett, Ankunft erst am Abend, Fragen …"));
+      feld("Allergien und Ernährung", essen),
+      feld("Was wir sonst wissen sollten", bem));
 
     // 4. Hinweis zum Datum, Falle für Bots, Absenden
     const zust = C.provisorisch ? el("p", { class: "fine anm-datum", text: "Das Datum ist noch provisorisch. Wir melden uns, sobald es feststeht." }) : null;
@@ -368,6 +367,7 @@
   const nrVon = (p) => st.personen.indexOf(p) + 1;
 
   function personDazu() {
+    if (sendet) return;
     if (st.personen.length >= MAX_PERSONEN) return;
     const vorlage = st.personen[st.personen.length - 1];
     const p = leerePerson("");
@@ -644,23 +644,28 @@
     const btn = $("#anmSenden");
     const status = $("#anmStatus");
     const label = btn.textContent;
+    const d = daten();
     sendet = true;
-    const formEl = $("#anmForm");
-    formEl.classList.add("is-sendet");
+    const gesperrt = sperren(btn);
     btn.setAttribute("aria-disabled", "true");
     btn.classList.add("is-busy");
     btn.textContent = "Wird gespeichert …";
     if (status) status.textContent = "Wir speichern eure Angaben und schicken die Mail. Das dauert ein paar Sekunden, bitte Seite offen lassen.";
     const spaet = setTimeout(() => { if (status) status.textContent = "Dauert etwas länger als sonst. Bitte nicht nochmals klicken, wir sind dran."; }, 8000);
-    const d = daten();
-    const r = await S.senden(d, st.modus === "aendern" ? st.nummer : null);
-    clearTimeout(spaet);
-    sendet = false;
-    formEl.classList.remove("is-sendet");
-    btn.removeAttribute("aria-disabled");
-    btn.classList.remove("is-busy");
-    btn.textContent = label;
-    if (status) status.textContent = "";
+    let r;
+    try {
+      r = await S.senden(d, st.modus === "aendern" ? st.nummer : null);
+    } catch (err) {
+      r = { ok: false, grund: "fehler", text: String((err && err.message) || err) };
+    } finally {
+      clearTimeout(spaet);
+      sendet = false;
+      entsperren(gesperrt);
+      btn.removeAttribute("aria-disabled");
+      btn.classList.remove("is-busy");
+      btn.textContent = label;
+      if (status) status.textContent = "";
+    }
 
     if (r && r.ok) {
       entwurfLoeschen();
@@ -678,7 +683,30 @@
       fehlerZeigen([{ input: $("#kName"), text: "Die Anmeldung ist inzwischen geschlossen. Schreibt uns, vielleicht hat es trotzdem Platz." }]);
       return;
     }
-    zeigeTechnischerFehler(d, r && r.text);
+    zeigeTechnischerFehler(d, r && r.text, r && r.grund === "keine-antwort", st.modus === "aendern");
+  }
+
+  // Während des Speicherns: alles ausser Knopf und Statuszeile sperren,
+  // auch für Tastatur und Screenreader (inert statt nur CSS).
+  function sperren(btn) {
+    const formEl = $("#anmForm");
+    const aktionen = btn.closest(".anm-aktionen") || btn;
+    // Von der Aktionszeile bis über das Formular hinaus alle Geschwister sperren,
+    // damit Knopf und Statuszeile (Live-Region) bedienbar und hörbar bleiben.
+    const ziele = [];
+    // Auch die Geschwister des Formulars (z. B. «Anmeldung ändern oder abmelden»).
+    for (let n = aktionen; n && n !== formEl.parentElement; n = n.parentElement) {
+      ziele.push(...[...n.parentElement.children].filter((c) => c !== n && !c.inert));
+    }
+    if (aktionen !== btn) ziele.push(...[...aktionen.querySelectorAll("button")].filter((b) => b !== btn && !b.inert));
+    if (ziele.some((z) => z.contains(document.activeElement))) btn.focus({ preventScroll: true });
+    ziele.forEach((z) => { z.inert = true; });
+    formEl.classList.add("is-sendet");
+    return { formEl, ziele };
+  }
+  function entsperren({ formEl, ziele }) {
+    ziele.forEach((z) => { z.inert = false; });
+    formEl.classList.remove("is-sendet");
   }
 
   async function belegungNeu() {
@@ -745,7 +773,7 @@
     fokusAuf(h);
   }
 
-  function zeigeTechnischerFehler(d, text) {
+  function zeigeTechnischerFehler(d, text, keineAntwort, aenderung) {
     const to = (C.kontakte || []).map((k) => k.mail).filter(Boolean).join(",");
     const body = `Hallo zusammen\n\nDas Anmeldeformular hat nicht funktioniert (${text || "Fehler"}). Hier unsere Angaben:\n\n` +
       `${d.kontakt.name}, ${d.kontakt.mail}${d.kontakt.telefon ? ", " + d.kontakt.telefon : ""}\n\n` +
@@ -754,8 +782,12 @@
     const box = $("#anmFehler");
     if (!box) { zeigeSuche(""); return; }
     box.replaceChildren(
-      el("h3", { id: "anmFehlerH", text: "Das hat gerade nicht geklappt." }),
-      el("p", {}, "Eure Angaben sind noch da. Versucht es in einer Minute nochmals, oder schickt sie uns per Mail:"),
+      el("h3", { id: "anmFehlerH", text: keineAntwort ? "Wir haben keine Antwort bekommen." : "Das hat gerade nicht geklappt." }),
+      keineAntwort
+        ? el("p", {}, aenderung
+          ? "Vielleicht sind die Änderungen trotzdem gespeichert. Schaut in den nächsten Minuten in euer Postfach: Kommt eine Mail mit den neuen Angaben, ist alles gut. Kommt keine, versucht es nochmals oder schickt uns die Angaben per Mail:"
+          : "Vielleicht ist die Anmeldung trotzdem gespeichert. Schaut in den nächsten Minuten in euer Postfach: Kommt eine Mail mit der Buchungsnummer, ist alles gut. Kommt keine, versucht es nochmals oder schickt uns die Angaben per Mail:")
+        : el("p", {}, "Eure Angaben sind noch da. Versucht es in einer Minute nochmals, oder schickt sie uns per Mail:"),
       el("a", { class: "btn btn--quiet", href: `mailto:${to}?subject=${encodeURIComponent("Anmeldung " + C.titel)}&body=${encodeURIComponent(body)}`, text: "Angaben per Mail schicken" }));
     box.hidden = false;
     box.focus();
@@ -773,6 +805,7 @@
   }
 
   function zeigeSuche(nummer, mail) {
+    if (sendet) return;
     intro.hidden = true;
     const h = el("h3", { text: "Anmeldung ändern" });
     const nr = el("input", { id: "sNr", autocomplete: "off", autocapitalize: "characters", spellcheck: "false", value: nummer || "", placeholder: `R${String(L.JAHR).slice(-2)}-XXXXXX`, maxlength: "14" });
@@ -862,6 +895,7 @@
   /* ---------- Abmelden ---------- */
 
   function abmeldenFragen() {
+    if (sendet) return;
     const d = el("dialog", { class: "frage", "aria-labelledby": "frageH" },
       el("h3", { id: "frageH", text: "Ganze Anmeldung abmelden?" }),
       el("p", {}, `Damit meldet ihr alle ${st.original.personen.length} Personen der Buchung ${st.nummer} ab. Wollt ihr nur einzelne Personen oder Nächte streichen, ändert sie im Formular.`),
@@ -890,11 +924,13 @@
   }
 
   function abbrechen() {
+    if (sendet) return;
     if (st.snapshot && JSON.stringify(daten()) !== st.snapshot && !confirm("Eure Änderungen sind noch nicht gespeichert. Verwerfen?")) return;
     zurueckZumFormular();
   }
 
   function zurueckZumFormular() {
+    if (sendet) return;
     st.modus = "neu"; st.nummer = null; st.original = null; st.snapshot = null;
     st.kontakt = { name: "", mail: "", telefon: "" };
     st.essen = ""; st.bemerkung = ""; st.beruehrt = false; st.personenBeruehrt = false;
