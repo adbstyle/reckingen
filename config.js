@@ -23,11 +23,13 @@ window.LAGER = {
   // Wohin die Anmeldungen gehen.
   //   modus "simulation": nur zum Ausprobieren. Anmeldungen bleiben im
   //     eigenen Browser, die Team-Ansicht (team.html) zeigt sie an.
-  //   modus "sheet": echtes Google Sheet. "url" ist die Web-App-Adresse
-  //     aus Apps Script (endet auf /exec). Anleitung in BACKEND.md.
+  //   modus "supabase": echte Datenbank bei Supabase. "projekt" ist die
+  //     Projektadresse, "schluessel" der öffentliche Schlüssel (darf ins Repo,
+  //     er öffnet nur die Belegung pro Nacht). Anleitung in BACKEND.md.
   anmeldung: {
-    modus: "sheet",
-    url: "https://script.google.com/macros/s/AKfycbyy4ko03CmOMvF4xXdOFvjEqF3csigpCAhMKhUzZpMZvysgmTYf-jkgsAbpgEoT3jvkOg/exec",
+    modus: "supabase",
+    projekt: "https://emtuxxlhorsduzctarbe.supabase.co",
+    schluessel: "sb_publishable_rcD2C96UYU_wPxyYeEv4ZA_U96S9o6o",
   },
 
   // Kostenmodell wie in der Abrechnung 2026 (Reckingen Ferienlager 26.xlsx).
