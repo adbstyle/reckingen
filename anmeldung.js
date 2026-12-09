@@ -605,21 +605,6 @@
     });
     if (st.personen.length && st.personen.every((p) => L.einteilung(p)) && !erwachsen) {
       out.push(fehler($(`#p${st.personen[0].id}-kat`), "Mindestens eine erwachsene Begleitperson (ab 18) muss mitkommen. Tragt sie hier ein."));
-    } else if (erwachsen) {
-      // Kinder brauchen in jeder ihrer Nächte jemanden ab 18 aus derselben Anmeldung.
-      const gross = (p) => { const e = L.einteilung(p); return !!(e && e.volljaehrig); };
-      const allein = [];
-      for (let i = 0; i < N; i++) {
-        if (st.personen.some((p) => p.naechte[i] && gross(p))) continue;
-        if (st.personen.some((p) => p.naechte[i] && L.einteilung(p))) allein.push(i);
-      }
-      if (allein.length) {
-        const kind = st.personen.find((p) => !gross(p) && allein.some((i) => p.naechte[i]));
-        const chips = $$(`.pers[data-id="${kind.id}"] [data-nacht]`);
-        const wer = kind.vorname.trim() || `Person ${st.personen.indexOf(kind) + 1}`;
-        out.push(fehler(chips[allein[0]] || chips[0],
-          `${wer}: In ${plural(allein.length, "der Nacht", "den Nächten")} ${allein.map(L.nachtKurz).join(", ")} ist keine erwachsene Begleitperson aus eurer Anmeldung dabei. Kinder brauchen in jeder Nacht eine.`));
-      }
     }
     return out;
   }
