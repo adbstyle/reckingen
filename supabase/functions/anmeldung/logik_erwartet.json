@@ -1,0 +1,2267 @@
+{
+ "pruefen": [
+  {
+   "eingabe": null,
+   "ergebnis": "Keine Daten"
+  },
+  {
+   "eingabe": "x",
+   "ergebnis": "Keine Daten"
+  },
+  {
+   "eingabe": {},
+   "ergebnis": "Mailadresse ungültig"
+  },
+  {
+   "eingabe": {
+    "kontakt": {
+     "name": "Rosa",
+     "mail": "rosa@example.ch"
+    },
+    "personen": [
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     }
+    ]
+   },
+   "ergebnis": "Vor- und Nachname fehlen"
+  },
+  {
+   "eingabe": {
+    "kontakt": {
+     "name": "Rosa Keller",
+     "mail": "rosa@example"
+    },
+    "personen": [
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     }
+    ]
+   },
+   "ergebnis": "Mailadresse ungültig"
+  },
+  {
+   "eingabe": {
+    "kontakt": {
+     "name": "Rosa Keller",
+     "mail": " Rosa@Example.CH "
+    },
+    "personen": []
+   },
+   "ergebnis": "Keine Personen"
+  },
+  {
+   "eingabe": {
+    "kontakt": {
+     "name": "Rosa Keller",
+     "mail": "rosa@example.ch"
+    },
+    "personen": [
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "kind",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     }
+    ]
+   },
+   "ergebnis": "Mindestens eine erwachsene Person"
+  },
+  {
+   "eingabe": {
+    "kontakt": {
+     "name": "Rosa Keller",
+     "mail": "rosa@example.ch"
+    },
+    "personen": [
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "bettwaesche": false
+     }
+    ]
+   },
+   "ergebnis": "Angaben unvollständig"
+  },
+  {
+   "eingabe": {
+    "kontakt": {
+     "name": "Rosa Keller",
+     "mail": "rosa@example.ch"
+    },
+    "personen": [
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "gibtsnicht",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     }
+    ]
+   },
+   "ergebnis": "Angaben unvollständig"
+  },
+  {
+   "eingabe": {
+    "kontakt": {
+     "name": "Rosa\u0007 Keller",
+     "mail": "rosa@example.ch",
+     "telefon": "079"
+    },
+    "essen": "a\nb\u0001",
+    "personen": [
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "jugendlich",
+      "naechte": [
+       1,
+       "1",
+       0,
+       true,
+       0,
+       0,
+       0,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "kleinkind",
+      "naechte": [
+       1
+      ],
+      "bettwaesche": 1
+     }
+    ]
+   },
+   "ergebnis": {
+    "kontakt": {
+     "name": "Rosa  Keller",
+     "mail": "rosa@example.ch",
+     "telefon": "079"
+    },
+    "personen": [
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "jugendlich",
+      "naechte": [
+       1,
+       1,
+       0,
+       1,
+       0,
+       0,
+       0
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "kleinkind",
+      "naechte": [
+       1,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "bettwaesche": true
+     }
+    ],
+    "essen": "a\nb",
+    "bemerkung": "",
+    "warteliste": [],
+    "schaetzung": 0
+   }
+  },
+  {
+   "eingabe": {
+    "kontakt": {
+     "name": "Rosa Keller",
+     "mail": "rosa@example.ch"
+    },
+    "personen": [
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     }
+    ]
+   },
+   "ergebnis": {
+    "kontakt": {
+     "name": "Rosa Keller",
+     "mail": "rosa@example.ch",
+     "telefon": ""
+    },
+    "personen": [
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     }
+    ],
+    "essen": "",
+    "bemerkung": "",
+    "warteliste": [],
+    "schaetzung": 0
+   }
+  }
+ ],
+ "warteliste": {
+  "alle": [
+   {
+    "nummer": "R27-AAAAAA",
+    "lfd": 1,
+    "status": "aktiv",
+    "erstellt": "",
+    "geaendert": "",
+    "kontakt": {
+     "name": "Rosa Keller",
+     "mail": "rosa@example.ch",
+     "telefon": ""
+    },
+    "personen": [
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     },
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     }
+    ],
+    "essen": "",
+    "bemerkung": "",
+    "warteliste": [],
+    "schaetzung": 0
+   },
+   {
+    "nummer": "R27-BBBBBB",
+    "lfd": 1,
+    "status": "aktiv",
+    "erstellt": "",
+    "geaendert": "",
+    "kontakt": {
+     "name": "Rosa Keller",
+     "mail": "rosa@example.ch",
+     "telefon": ""
+    },
+    "personen": [
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "bettwaesche": false
+     }
+    ],
+    "essen": "",
+    "bemerkung": "",
+    "warteliste": [
+     "2027-07-31"
+    ],
+    "schaetzung": 0
+   },
+   {
+    "nummer": "R27-CCCCCC",
+    "lfd": 1,
+    "status": "storniert",
+    "erstellt": "",
+    "geaendert": "",
+    "kontakt": {
+     "name": "Rosa Keller",
+     "mail": "rosa@example.ch",
+     "telefon": ""
+    },
+    "personen": [
+     {
+      "vorname": "Mia",
+      "nachname": "Muster",
+      "kat": "erwachsen",
+      "naechte": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "bettwaesche": false
+     }
+    ],
+    "essen": "",
+    "bemerkung": "",
+    "warteliste": [],
+    "schaetzung": 0
+   }
+  ],
+  "neu": [
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   },
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     0,
+     1,
+     1,
+     0,
+     0,
+     0,
+     0
+    ],
+    "bettwaesche": false
+   },
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "kleinkind",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   }
+  ],
+  "ergebnis": [
+   "2027-08-01",
+   "2027-08-02"
+  ],
+  "voll": [
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   },
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   },
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   },
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   },
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   },
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   },
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   },
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   },
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   },
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   },
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   },
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   },
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   },
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   },
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   },
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   },
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   },
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   },
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   },
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   },
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   },
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   },
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   },
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   },
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   },
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   },
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   },
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   },
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   },
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   },
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   },
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   },
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   },
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   },
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   },
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   },
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   },
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   },
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   },
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   },
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   },
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   },
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   },
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   }
+  ],
+  "ohneEigene": []
+ },
+ "mails": {
+  "buchung": {
+   "nummer": "R27-ABCDEF",
+   "lfd": 1,
+   "status": "aktiv",
+   "erstellt": "",
+   "geaendert": "",
+   "kontakt": {
+    "name": "Rosa Keller",
+    "mail": "rosa@example.ch",
+    "telefon": ""
+   },
+   "personen": [
+    {
+     "vorname": "Mia",
+     "nachname": "Muster",
+     "kat": "erwachsen",
+     "naechte": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+     ],
+     "bettwaesche": false
+    },
+    {
+     "vorname": "Jon",
+     "nachname": "",
+     "kat": "kind",
+     "naechte": [
+      0,
+      1,
+      1,
+      0,
+      1,
+      1,
+      0
+     ],
+     "bettwaesche": true
+    },
+    {
+     "vorname": "Mia",
+     "nachname": "Muster",
+     "kat": "kleinkind",
+     "naechte": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+     ],
+     "bettwaesche": false
+    }
+   ],
+   "essen": "",
+   "bemerkung": "",
+   "warteliste": [
+    "2027-08-01",
+    "2027-08-02"
+   ],
+   "schaetzung": 0
+  },
+  "neu": {
+   "betreff": "Anmeldung Reckingen 27: R27-ABCDEF",
+   "text": "Hallo Rosa\n\nDanke für eure Anmeldung für Reckingen 27. Wir haben sie erhalten.\n\nBuchungsnummer: R27-ABCDEF\n\n- Mia Muster (Erwachsen (ab 18)), die ganze Woche\n- Jon (Kind (6 bis 15)), So 1. August bis Di 3. August und Mi 4. August bis Fr 6. August, Bettwäsche\n- Mia Muster (Kleinkind (bis 3)), die ganze Woche\n\nAbgerechnet wird nach dem Lager.\n\nWarteliste: In den Nächten So 1./2., Mo 2./3. hat es im Moment nicht für alle Platz. Dafür seid ihr auf der Warteliste, wir melden uns.\n\nÄndern könnt ihr eure Anmeldung jederzeit mit der Buchungsnummer und dieser Mailadresse:\nhttps://adbstyle.github.io/reckingen/?buchung=R27-ABCDEF#anmeldung\n\nLiebe Grüsse\nLisa und Angelika"
+  },
+  "aenderung": {
+   "betreff": "Änderung Reckingen 27: R27-ABCDEF",
+   "text": "Hallo Rosa\n\nEure Anmeldung für Reckingen 27 ist geändert.\n\nBuchungsnummer: R27-ABCDEF\n\n- Mia Muster (Erwachsen (ab 18)), die ganze Woche\n- Jon (Kind (6 bis 15)), So 1. August bis Di 3. August und Mi 4. August bis Fr 6. August, Bettwäsche\n- Mia Muster (Kleinkind (bis 3)), die ganze Woche\n\nAbgerechnet wird nach dem Lager.\n\nWarteliste: In den Nächten So 1./2., Mo 2./3. hat es im Moment nicht für alle Platz. Dafür seid ihr auf der Warteliste, wir melden uns.\n\nÄndern könnt ihr eure Anmeldung jederzeit mit der Buchungsnummer und dieser Mailadresse:\nhttps://adbstyle.github.io/reckingen/?buchung=R27-ABCDEF#anmeldung\n\nLiebe Grüsse\nLisa und Angelika"
+  },
+  "nummer": {
+   "betreff": "Eure Buchungsnummer für Reckingen 27",
+   "text": "Hallo Rosa\n\nMit dieser Mailadresse gibt es schon eine Anmeldung für Reckingen 27.\n\nBuchungsnummer: R27-ABCDEF\n\nDamit könnt ihr sie hier ansehen und ändern:\nhttps://adbstyle.github.io/reckingen/?buchung=R27-ABCDEF#anmeldung\n\nHabt ihr das nicht angefordert? Dann könnt ihr diese Mail ignorieren.\n\nLiebe Grüsse\nLisa und Angelika"
+  }
+ },
+ "kosten": {
+  "personen": [
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "erwachsen",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   },
+   {
+    "vorname": "Jon",
+    "nachname": "",
+    "kat": "kind",
+    "naechte": [
+     0,
+     1,
+     1,
+     0,
+     1,
+     1,
+     0
+    ],
+    "bettwaesche": true
+   },
+   {
+    "vorname": "Mia",
+    "nachname": "Muster",
+    "kat": "kleinkind",
+    "naechte": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "bettwaesche": false
+   }
+  ],
+  "ergebnis": {
+   "min": 481.75,
+   "max": 568.5,
+   "mitte": 525.125
+  },
+  "zeitraum": [
+   "die ganze Woche",
+   "So 1. August bis Di 3. August und Mi 4. August bis Fr 6. August",
+   "die ganze Woche"
+  ]
+ }
+}

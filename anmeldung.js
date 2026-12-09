@@ -1,6 +1,7 @@
 // Anmeldeformular: eine Karte pro Person mit Alterskategorie und Nächten.
-// Speichert über LAGERLOGIK.speicher (Simulation im Browser oder Google Sheet),
-// schickt die Buchungsnummer per Mail und erlaubt Ändern und Abmelden.
+// Speichert über LAGERLOGIK.speicher (Simulation im Browser oder Supabase).
+// Neue Anmeldungen bestätigt die Familie per Link aus der Mail, erst dann gibt
+// es die Buchungsnummer. Danach lässt sie sich ändern und abmelden.
 (function () {
   "use strict";
   const C = window.LAGER, L = window.LAGERLOGIK, R = window.RECK;
@@ -140,6 +141,7 @@
     slot.append(el("div", { id: "anmBereich" }));
     // Der Link aus der Mail funktioniert auch nach dem Anmeldeschluss.
     const p = new URLSearchParams(location.search);
+    if (p.get("bestaetigen")) { zeigeBestaetigen(p.get("bestaetigen")); return; }
     if (p.get("buchung")) { zeigeSuche(p.get("buchung")); return; }
     if (R.anmeldungZu) { zeigeGeschlossen(); return; }
     if (!entwurfLaden()) st.personen = startPersonen();
@@ -186,7 +188,7 @@
     intro.hidden = false;
     intro.textContent = st.modus === "aendern"
       ? "Passt an, was sich geändert hat, und speichert. Ihr bekommt danach eine Mail mit den neuen Angaben."
-      : "Eine Anmeldung pro Familie oder Gruppe. Tragt alle ein, die mitkommen, mit ihrem Alter und den Nächten, in denen sie da sind. Danach bekommt ihr eine Mail mit eurer Buchungsnummer.";
+      : "Eine Anmeldung pro Familie oder Gruppe. Tragt alle ein, die mitkommen, mit ihrem Alter und den Nächten, in denen sie da sind. Danach bekommt ihr eine Mail mit einem Link: Klickt darauf, dann ist die Anmeldung fest und ihr bekommt die Buchungsnummer.";
 
     const form = el("form", { class: "anm", id: "anmForm", novalidate: true });
     form.addEventListener("submit", absenden);
@@ -215,7 +217,7 @@
         feld("Handy", tel, "Freiwillig, für den Lager-Chat")),
       feld("E-Mail", mail, st.modus === "aendern"
         ? "Die Mailadresse gehört zur Buchung. Für eine andere Adresse: abmelden und neu anmelden, oder uns schreiben."
-        : "Hierhin schicken wir die Buchungsnummer. Pro Mailadresse gibt es eine Anmeldung."));
+        : "Hierhin schicken wir den Link zum Bestätigen und die Buchungsnummer. Pro Mailadresse gibt es eine Anmeldung."));
 
     // 2. Personen
     const liste = el("div", { class: "anm-personen", id: "anmPersonen" });
@@ -583,7 +585,7 @@
     const out = [];
     const name = $("#kName"), mail = $("#kMail");
     if (st.kontakt.name.trim().split(/\s+/).filter(Boolean).length < 2) out.push(fehler(name, "Bitte Vor- und Nachname angeben."));
-    if (!st.kontakt.mail.trim()) out.push(fehler(mail, "Bitte eine Mailadresse angeben, dorthin kommt die Buchungsnummer."));
+    if (!st.kontakt.mail.trim()) out.push(fehler(mail, "Bitte eine Mailadresse angeben, dorthin kommt der Link zum Bestätigen."));
     else if (!L.mailOk(st.kontakt.mail)) out.push(fehler(mail, "Diese Mailadresse sieht nicht richtig aus, z. B. name@beispiel.ch."));
 
     let erwachsen = false;
@@ -667,6 +669,7 @@
       if (status) status.textContent = "";
     }
 
+    if (r && r.ok && r.bestaetigen) { zeigeFastGeschafft(d); return; }
     if (r && r.ok) {
       entwurfLoeschen();
       if (Array.isArray(r.warteliste)) d.warteliste = r.warteliste;
@@ -675,6 +678,10 @@
       return;
     }
     if (r && r.grund === "mail-vorhanden") { zeigeMailVorhanden(d.kontakt.mail, r.simMail); return; }
+    if (r && r.grund === "link-unterwegs") {
+      fehlerZeigen([{ input: $("#kMail"), text: "An diese Adresse haben wir eben einen Link zum Bestätigen geschickt. Bestätigt damit und ändert danach mit der Buchungsnummer. Oder schickt in 10 Minuten nochmals ab, dann kommt ein neuer Link mit diesen Angaben." }]);
+      return;
+    }
     if (r && r.grund === "nicht-gefunden") {
       fehlerZeigen([{ input: $("#kMail"), text: "Diese Buchung haben wir nicht mehr gefunden. Öffnet sie bitte nochmals mit der Buchungsnummer." }]);
       return;
@@ -744,11 +751,7 @@
         : neu
           ? el("p", {}, `Wir schicken sie euch in den nächsten Minuten an ${d.kontakt.mail}. Mit Buchungsnummer und Mailadresse könnt ihr die Anmeldung später ändern.`)
           : el("p", {}, `Wir schicken euch die geänderten Angaben in den nächsten Minuten an ${d.kontakt.mail}.`),
-      el("ul", { class: "ok__liste" }, d.personen.map((p) => {
-        const e = L.einteilung(p);
-        const gruppe = e ? (e.hinweis ? `${e.titel}, ${e.hinweis}` : e.titel) : "?";
-        return el("li", {}, el("strong", { text: `${p.vorname} ${p.nachname}`.trim() }), ` (${gruppe}), ${L.zeitraum(p)}${p.bettwaesche ? ", Bettwäsche" : ""}`);
-      })),
+      personenListe(d.personen),
       L.wartelisteText(d) ? el("p", { class: "receipt__warn ok__warn", text: L.wartelisteText(d) }) : null,
       el("div", { class: "ok__aktionen" },
         el("button", { type: "button", class: "btn btn--quiet", text: "Anmeldung ändern", onclick: () => ladenUndAendern(nummer, d.kontakt.mail) })),
@@ -757,6 +760,90 @@
     st.modus = "neu"; st.nummer = null; st.original = null; st.beruehrt = false; st.personenBeruehrt = false;
     st.letzte = { nummer, mail: d.kontakt.mail };
     fokusAuf(h);
+  }
+
+  function personenListe(personen) {
+    return el("ul", { class: "ok__liste" }, personen.map((p) => {
+      const e = L.einteilung(p);
+      const gruppe = e ? (e.hinweis ? `${e.titel}, ${e.hinweis}` : e.titel) : "?";
+      return el("li", {}, el("strong", { text: `${p.vorname} ${p.nachname}`.trim() }), ` (${gruppe}), ${L.zeitraum(p)}${p.bettwaesche ? ", Bettwäsche" : ""}`);
+    }));
+  }
+
+  // Neu angemeldet: Die Mail mit dem Link ist unterwegs. Der Entwurf bleibt,
+  // falls sie die Angaben korrigieren und nochmals abschicken.
+  function zeigeFastGeschafft(d) {
+    intro.hidden = true;
+    const h = el("h3", { class: "ok__titel", text: "Fast geschafft: Bitte bestätigt eure Anmeldung." });
+    const box = el("div", { class: "ok" },
+      h,
+      el("p", {}, `Wir haben euch eine Mail an ${d.kontakt.mail} geschickt. Klickt auf den Link darin. Erst dann ist eure Anmeldung fest, und ihr bekommt die Buchungsnummer.`),
+      el("p", { class: "fine", text: "Keine Mail da? Schaut im Spam-Ordner nach. Der Link gilt 7 Tage. Falsche Mailadresse? Korrigiert sie und schickt nochmals ab. Andere Angaben ändert ihr nach dem Bestätigen mit der Buchungsnummer." }),
+      el("div", { class: "ok__aktionen" },
+        el("button", { type: "button", class: "btn btn--quiet", text: "Mailadresse korrigieren", onclick: () => zeigeFormular(() => fokusAuf($("#kMail"))) })));
+    bereich().replaceChildren(box);
+    fokusAuf(h);
+  }
+
+  // Link aus der Mail: erst die Angaben zeigen, bestätigt wird mit dem Knopf.
+  // (Manche Mailprogramme öffnen Links vorab; die sollen nichts bestätigen.)
+  async function zeigeBestaetigen(token) {
+    intro.hidden = true;
+    const h = el("h3", { text: "Wir laden eure Anmeldung …" });
+    bereich().replaceChildren(el("div", { class: "anm-box", "aria-busy": "true" }, h));
+    fokusAuf(h);
+    let r;
+    try { r = await S.bestaetigen(token, true); } catch (err) { r = { ok: false, grund: "fehler" }; }
+    if (r && r.ok && r.offen) {
+      const a = r.anmeldung;
+      const t = el("h3", { class: "ok__titel", text: "Stimmen die Angaben?" });
+      const knopf = el("button", { type: "button", class: "btn btn--primary", text: "Anmeldung bestätigen" });
+      const box = el("div", { class: "ok" }, t,
+        el("p", {}, `Anmeldung von ${a.kontakt.name} (${a.kontakt.mail}):`),
+        personenListe(a.personen || []),
+        a.essen ? el("p", {}, `Essen: ${a.essen}`) : null,
+        a.bemerkung ? el("p", {}, `Bemerkung: ${a.bemerkung}`) : null,
+        el("div", { class: "ok__aktionen" }, knopf),
+        el("p", { class: "fine", text: "Erst mit dem Klick ist die Anmeldung fest. Stimmt etwas nicht, oder habt ihr euch gar nicht angemeldet? Dann nicht bestätigen. Die Anmeldung verfällt nach 7 Tagen von selbst." }));
+      knopf.addEventListener("click", async () => {
+        knopf.disabled = true; knopf.textContent = "Wird bestätigt …"; box.setAttribute("aria-busy", "true");
+        let r2;
+        try { r2 = await S.bestaetigen(token); } catch (err) { r2 = { ok: false, grund: "fehler" }; }
+        bestaetigt(token, r2);
+      });
+      bereich().replaceChildren(box);
+      fokusAuf(t);
+      return;
+    }
+    bestaetigt(token, r);
+  }
+
+  function bestaetigt(token, r) {
+    if (r && r.ok && r.anmeldung) {
+      entwurfLoeschen();
+      zeigeBestaetigung(r.nummer, r.anmeldung, true, r);
+      belegungNeu();
+      return;
+    }
+    if (r && r.grund === "mail-vorhanden") { linkZuruecksetzen(); zeigeMailVorhanden(r.mail || ""); return; }
+    if (r && r.grund === "geschlossen") { linkZuruecksetzen(); zeigeGeschlossen(); return; }
+    if (r && r.grund === "link-ungueltig") {
+      linkZuruecksetzen();
+      const t = el("h3", { text: "Dieser Link gilt nicht mehr." });
+      bereich().replaceChildren(el("div", { class: "anm-box" }, t,
+        el("p", { text: "Ein Link zum Bestätigen gilt 7 Tage und nur einmal. Nach einer neuen Anmeldung gilt nur noch der neuste. Ist eure Anmeldung schon bestätigt, habt ihr eine Mail mit der Buchungsnummer bekommen." }),
+        el("div", { class: "ok__aktionen" },
+          el("button", { type: "button", class: "btn btn--primary", text: "Nochmals anmelden", onclick: () => { if (!entwurfLaden()) st.personen = startPersonen(); zeigeFormular(); } }),
+          el("button", { type: "button", class: "linkbtn", text: "Anmeldung ändern oder abmelden", onclick: () => zeigeSuche("") }))));
+      fokusAuf(t);
+      return;
+    }
+    const t = el("h3", { text: "Das hat gerade nicht geklappt." });
+    bereich().replaceChildren(el("div", { class: "anm-box" }, t,
+      el("p", { text: "Eure Anmeldung ist noch nicht bestätigt. Versucht es in einer Minute nochmals." }),
+      el("div", { class: "ok__aktionen" },
+        el("button", { type: "button", class: "btn btn--primary", text: "Nochmals versuchen", onclick: () => zeigeBestaetigen(token) }))));
+    fokusAuf(t);
   }
 
   function zeigeMailVorhanden(mail, simMail) {
@@ -786,7 +873,7 @@
       keineAntwort
         ? el("p", {}, aenderung
           ? "Vielleicht sind die Änderungen trotzdem gespeichert. Schaut in den nächsten Minuten in euer Postfach: Kommt eine Mail mit den neuen Angaben, ist alles gut. Kommt keine, versucht es nochmals oder schickt uns die Angaben per Mail:"
-          : "Vielleicht ist die Anmeldung trotzdem gespeichert. Schaut in den nächsten Minuten in euer Postfach: Kommt eine Mail mit der Buchungsnummer, ist alles gut. Kommt keine, versucht es nochmals oder schickt uns die Angaben per Mail:")
+          : "Vielleicht ist die Anmeldung trotzdem angekommen. Schaut in den nächsten Minuten in euer Postfach: Kommt eine Mail mit einem Link zum Bestätigen, klickt darauf, dann ist alles gut. Kommt keine, versucht es nochmals oder schickt uns die Angaben per Mail:")
         : el("p", {}, "Eure Angaben sind noch da. Versucht es in einer Minute nochmals, oder schickt sie uns per Mail:"),
       el("a", { class: "btn btn--quiet", href: `mailto:${to}?subject=${encodeURIComponent("Anmeldung " + C.titel)}&body=${encodeURIComponent(body)}`, text: "Angaben per Mail schicken" }));
     box.hidden = false;

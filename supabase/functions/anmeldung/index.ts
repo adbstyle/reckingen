@@ -1,6 +1,10 @@
-// Edge Function «anmeldung»: Anmelden, Ändern, Abmelden, Nummer schicken,
-// Team-Ansicht und Mailversand. Gleiche Schnittstelle wie früher backend/Code.gs:
+// Edge Function «anmeldung»: Anmelden, Bestätigen, Ändern, Abmelden, Nummer
+// schicken, Team-Ansicht und Mailversand.
 // POST, Körper JSON (als text/plain, damit der Browser keine Vorabfrage macht).
+//
+// Neue Anmeldungen sind erst «unbestaetigt»: Die Familie bekommt eine Mail mit
+// einem Link (ohne Namen, ohne Text aus dem Formular). Erst der Klick macht sie
+// «aktiv»: dann zählen die Plätze, es gibt eine Buchungsnummer und die Team-Mail.
 //
 // Geheimnisse (Supabase → Edge Functions → Secrets, setzt Adrian):
 //   TEAM_PASSWORT    Passwort für team.html
@@ -10,8 +14,8 @@
 import postgres from "npm:postgres@3.4.5";
 import { LAGER } from "./lager.ts";
 import {
-  type Buchung, type Daten, geschlossen, kosten, type Mail, mailAbmeldung, mailBestaetigung, mailGueltig, mailNorm, mailNummer,
-  mailTeam, neueNummer, nummerNorm, pruefen, txt, warteliste,
+  type Buchung, type Daten, geschlossen, kosten, type Mail, mailAbmeldung, mailBestaetigen, mailBestaetigung, mailGueltig, mailNorm,
+  mailNummer, mailTeam, neueNummer, neuesToken, nummerNorm, pruefen, TAGE_GUELTIG, tokenGueltig, tokenHash, txt, warteliste,
 } from "./logik.ts";
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
@@ -50,6 +54,7 @@ Deno.serve(async (req) => {
     let e: Ergebnis;
     switch (body.aktion) {
       case "senden": e = await sql.begin((tx) => senden(tx, body)) as Ergebnis; break;
+      case "bestaetigen": e = await sql.begin((tx) => bestaetigen(tx, body)) as Ergebnis; break;
       case "laden": e = await sql.begin((tx) => laden(tx, body)) as Ergebnis; break;
       case "nummer": e = await sql.begin((tx) => nummerSenden(tx, body)) as Ergebnis; break;
       case "stornieren": e = await sql.begin((tx) => stornieren(tx, body)) as Ergebnis; break;
@@ -82,8 +87,10 @@ function alsBuchung(r: any): Buchung {
     erstellt: new Date(r.erstellt).toISOString(), geaendert: new Date(r.geaendert).toISOString(),
   };
 }
+// Bestätigte und abgemeldete Buchungen. Unbestätigte zählen nirgends mit.
 async function lesen(tx: Tx | typeof sql) {
-  const rows = await tx`select nummer, lfd, status, daten, erstellt, geaendert from public.anmeldungen order by lfd`;
+  const rows = await tx`select nummer, lfd, status, daten, erstellt, geaendert from public.anmeldungen
+    where status <> 'unbestaetigt' order by lfd`;
   return rows.map(alsBuchung);
 }
 
@@ -102,7 +109,7 @@ async function teamMail(tx: Tx, was: string, a: Buchung) {
   return team.length ? [await mailAnlegen(tx, a.nummer, "team", team.join(","), mailTeam(was, a))] : [];
 }
 
-// ---------- Begrenzungen (wie CacheService in Code.gs) ----------
+// ---------- Begrenzungen ----------
 
 // Zählt plus dazu (Fenster in Sekunden) und gibt den neuen Stand zurück.
 async function zaehlen(tx: Tx, schluessel: string, sekunden: number, plus = 1) {
@@ -129,6 +136,8 @@ const fehlversuch = async (tx: Tx, mail: string, ip: string) => {
 };
 // Höchstens eine «Nummer»-Mail pro Adresse und 10 Minuten.
 const darfMailen = async (tx: Tx, mail: string) => (await zaehlen(tx, "m:" + mail, 600)) === 1;
+// Höchstens eine Mail zum Bestätigen pro Adresse und 10 Minuten.
+const darfLinkMailen = async (tx: Tx, mail: string) => (await zaehlen(tx, "b:" + mail, 600)) === 1;
 // Höchstens maxNeuProStunde neue Buchungen pro Stunde, insgesamt.
 // Dazu höchstens 10 neue pro Gerät und Stunde, damit nicht einer alle aufbraucht.
 const darfNeu = async (tx: Tx, ip: string) =>
@@ -147,7 +156,7 @@ async function ersetzen(tx: Tx, nummer: string) {
 async function senden(tx: Tx, body: Record<string, any>): Promise<Ergebnis> {
   const roh = body.anmeldung || {};
   // Bot (verstecktes Feld ausgefüllt): still verwerfen.
-  if (txt(roh.website_url, 200)) return { antwort: { ok: true, nummer: "R00-000000", neu: true, warteliste: [] } };
+  if (txt(roh.website_url, 200)) return { antwort: { ok: true, bestaetigen: true } };
   const a = pruefen(roh);
   if (typeof a === "string") return { antwort: { ok: false, grund: "fehler", text: a } };
   await sperren(tx);
@@ -177,16 +186,77 @@ async function senden(tx: Tx, body: Record<string, any>): Promise<Ergebnis> {
       ? [await mailAnlegen(tx, vorhanden.nummer, "teilnehmende", vorhanden.kontakt.mail, mailNummer(vorhanden))] : [];
     return { antwort: { ok: false, grund: "mail-vorhanden" }, mails };
   }
-  if (!await darfNeu(tx, body.__ip)) return { antwort: { ok: false, grund: "fehler", text: "Gerade sehr viele Anmeldungen. Bitte in einer Stunde nochmals versuchen." } };
-  let nummer: string;
-  do { nummer = neueNummer(); } while (alle.some((x) => x.nummer === nummer));
-  a.warteliste = warteliste(a.personen, alle, null);
+  // Seiten von vor der Umstellung kennen den Link nicht und würden «angemeldet» zeigen.
+  if (Number(body.v) !== 2) return { antwort: { ok: false, grund: "fehler", text: "Bitte die Seite neu laden." } };
   a.schaetzung = Math.round(kosten(a.personen).mitte / 10) * 10;
-  const [r] = await tx`insert into public.anmeldungen (nummer, mail, daten) values (${nummer}, ${a.kontakt.mail}, ${tx.json(a as any)})
-    returning nummer, lfd, status, daten, erstellt, geaendert`;
-  const neu = alsBuchung(r);
-  const mails = [await mailAnlegen(tx, nummer, "teilnehmende", neu.kontakt.mail, mailBestaetigung(neu, true)), ...await teamMail(tx, "Neue Anmeldung", neu)];
-  return { antwort: { ok: true, nummer, neu: true, warteliste: neu.warteliste }, mails };
+  const mail = a.kontakt.mail;
+  // Schon eine unbestätigte mit dieser Adresse: neue Angaben nur zusammen mit
+  // einem neuen Link (höchstens alle 10 Minuten). So tauscht niemand still die
+  // Angaben hinter einem Link aus, den die Familie schon hat. Ersetzen zählt
+  // nicht als neue Anmeldung.
+  const [offen] = await tx`select nummer from public.anmeldungen where mail = ${mail} and status = 'unbestaetigt'`;
+  if (offen) {
+    if (!await darfLinkMailen(tx, mail)) return { antwort: { ok: false, grund: "link-unterwegs" } };
+  } else {
+    if (!await darfNeu(tx, body.__ip)) return { antwort: { ok: false, grund: "fehler", text: "Gerade sehr viele Anmeldungen. Bitte in einer Stunde nochmals versuchen." } };
+    await darfLinkMailen(tx, mail); // zählt mit, damit gleich danach kein zweiter Link kommt
+  }
+  const token = neuesToken();
+  let nummer: string;
+  if (offen) {
+    nummer = offen.nummer;
+    await tx`update public.anmeldungen set daten = ${tx.json(a as any)}, token = ${await tokenHash(token)}, erstellt = now(), geaendert = now()
+      where nummer = ${nummer}`;
+    await ersetzen(tx, nummer); // der alte Link gilt nicht mehr
+  } else {
+    do { nummer = neueNummer(); } while ((await tx`select 1 from public.anmeldungen where nummer = ${nummer}`).length);
+    await tx`insert into public.anmeldungen (nummer, status, lfd, mail, daten, token)
+      values (${nummer}, 'unbestaetigt', null, ${mail}, ${tx.json(a as any)}, ${await tokenHash(token)})`;
+  }
+  const mails = [await mailAnlegen(tx, nummer, "teilnehmende", mail, mailBestaetigen(token))];
+  return { antwort: { ok: true, bestaetigen: true }, mails };
+}
+
+// Link aus der Mail. Mit ansehen: true nur die Angaben zeigen (ändert nichts,
+// damit Mailprogramme, die Links vorab öffnen, nichts bestätigen). Sonst wird
+// die Anmeldung fest, und der Link gilt danach nicht mehr.
+async function bestaetigen(tx: Tx, body: Record<string, any>): Promise<Ergebnis> {
+  const ungueltig = { antwort: { ok: false, grund: "link-ungueltig" } };
+  if (!tokenGueltig(body.token)) return ungueltig;
+  const hash = await tokenHash(body.token);
+  // Erst ohne Sperre nachsehen, damit falsche Links niemanden aufhalten.
+  const [vorab] = await tx`select status, daten, erstellt < now() - make_interval(days => ${TAGE_GUELTIG}) as abgelaufen
+    from public.anmeldungen where token = ${hash}`;
+  if (!vorab || vorab.status !== "unbestaetigt" || vorab.abgelaufen) return ungueltig;
+  if (body.ansehen) {
+    const d = vorab.daten as Daten;
+    return { antwort: { ok: true, offen: true, anmeldung: { kontakt: d.kontakt, personen: d.personen, essen: d.essen, bemerkung: d.bemerkung } } };
+  }
+  await sperren(tx);
+  const [r] = await tx`select nummer, lfd, status, mail, daten, erstellt, geaendert,
+      erstellt < now() - make_interval(days => ${TAGE_GUELTIG}) as abgelaufen
+    from public.anmeldungen where token = ${hash}`;
+  if (!r || r.status !== "unbestaetigt" || r.abgelaufen) return ungueltig;
+  const alle = await lesen(tx);
+  // Inzwischen auf anderem Weg mit derselben Adresse angemeldet: die bestehende gilt.
+  const vorhanden = alle.find((x) => x.kontakt.mail === r.mail && x.status !== "storniert");
+  if (vorhanden) {
+    await tx`delete from public.anmeldungen where nummer = ${r.nummer}`;
+    const mails = await darfMailen(tx, r.mail)
+      ? [await mailAnlegen(tx, vorhanden.nummer, "teilnehmende", r.mail, mailNummer(vorhanden))] : [];
+    return { antwort: { ok: false, grund: "mail-vorhanden", mail: r.mail }, mails };
+  }
+  // Anmeldeschluss: zählt, wann das Formular abgeschickt wurde.
+  if (geschlossen(new Date(r.erstellt))) return { antwort: { ok: false, grund: "geschlossen" } };
+  const d = r.daten as Daten;
+  // Plätze erst jetzt vergeben: wer zuerst bestätigt, bekommt sie.
+  d.warteliste = warteliste(d.personen, alle, null);
+  const [z] = await tx`update public.anmeldungen
+    set status = 'aktiv', token = null, lfd = nextval('public.lfd_seq'), daten = ${tx.json(d as any)}, erstellt = now(), geaendert = now()
+    where nummer = ${r.nummer} returning nummer, lfd, status, daten, erstellt, geaendert`;
+  const neu = alsBuchung(z);
+  const mails = [await mailAnlegen(tx, neu.nummer, "teilnehmende", neu.kontakt.mail, mailBestaetigung(neu, true)), ...await teamMail(tx, "Neue Anmeldung", neu)];
+  return { antwort: { ok: true, nummer: neu.nummer, neu: true, warteliste: neu.warteliste, anmeldung: neu }, mails };
 }
 
 async function laden(tx: Tx, body: Record<string, any>): Promise<Ergebnis> {
@@ -253,11 +323,15 @@ async function team(body: Record<string, any>) {
     await new Promise((r) => setTimeout(r, 800));
     return { ok: false, grund: "passwort" };
   }
-  const [anmeldungen, probleme] = await Promise.all([
+  const [anmeldungen, probleme, [offen]] = await Promise.all([
     lesen(sql),
     sql`select erstellt, nummer, art, an, betreff, fehler from public.mails where status = 'fehlgeschlagen' order by erstellt desc limit 50`,
+    sql`select count(*)::int n from public.anmeldungen where status = 'unbestaetigt'`,
   ]);
-  return { ok: true, anmeldungen, mailProbleme: probleme.map((m) => ({ ...m, erstellt: new Date(m.erstellt).toISOString() })) };
+  return {
+    ok: true, anmeldungen, unbestaetigt: offen.n,
+    mailProbleme: probleme.map((m) => ({ ...m, erstellt: new Date(m.erstellt).toISOString() })),
+  };
 }
 
 // ---------- Mailversand über das Mail-Skript (Gmail) ----------
@@ -299,7 +373,9 @@ async function versenden(nurIds: number[] | null) {
     }
     if (ergebnis.ok) {
       gesendet++;
-      await sql`update public.mails set status = 'gesendet', fehler = null where id = ${m.id}`;
+      // Der Link zum Bestätigen steht danach nur noch in der Mail selbst.
+      await sql`update public.mails set status = 'gesendet', fehler = null,
+        text = regexp_replace(text, 'bestaetigen=[A-Za-z0-9_-]+', 'bestaetigen=(entfernt)', 'g') where id = ${m.id}`;
     } else if (ergebnis.grund === "kontingent") {
       // Gmail-Tageskontingent knapp: später nochmals, zählt nicht als Fehlversuch.
       await sql`update public.mails set status = 'offen', versuche = versuche - 1, naechster = now() + interval '1 hour', fehler = 'Kontingent' where id = ${m.id}`;

@@ -1,6 +1,6 @@
 // Gemeinsame Logik für Anmeldeseite (index.html) und Team-Ansicht (team.html):
 // Alterskategorie, Kosten pro Person, Belegung pro Nacht, Export fürs
-// Abrechnungs-Excel und der Speicher (Simulation im Browser, Supabase oder altes Google Sheet).
+// Abrechnungs-Excel und der Speicher (Simulation im Browser oder Supabase).
 (function () {
   "use strict";
   const C = window.LAGER;
@@ -278,19 +278,17 @@
 
   /* ---------- Speicher ---------- */
 
-  // "supabase": Datenbank bei Supabase, "sheet": altes Google Sheet, sonst Simulation im Browser.
+  // "supabase": Datenbank bei Supabase, sonst Simulation im Browser.
   const ANM = C.anmeldung || {};
-  const MODUS = ANM.modus === "supabase" || ANM.modus === "sheet" ? ANM.modus : "simulation";
+  const MODUS = ANM.modus === "supabase" ? "supabase" : "simulation";
   const SERVER = MODUS !== "simulation";
-  const PROJEKT = MODUS === "supabase" ? String(ANM.projekt || "").replace(/\/+$/, "") : "";
-  const URL_SHEET = MODUS === "supabase" ? (PROJEKT && `${PROJEKT}/functions/v1/anmeldung`)
-    : MODUS === "sheet" ? String(ANM.url || "") : "";
+  const PROJEKT = SERVER ? String(ANM.projekt || "").replace(/\/+$/, "") : "";
+  const URL_FN = PROJEKT && `${PROJEKT}/functions/v1/anmeldung`;
   // Belegung direkt aus der Datenbank: GET ohne eigene Kopfzeilen, also ohne Vorabfrage.
-  const URL_BELEGUNG = MODUS === "supabase" ? `${PROJEKT}/rest/v1/rpc/belegung?apikey=${encodeURIComponent(ANM.schluessel || "")}`
-    : `${URL_SHEET}?aktion=belegung`;
-  if (SERVER && !URL_SHEET) console.error(`config.js: anmeldung.modus ist "${MODUS}", aber die Adresse fehlt.`);
+  const URL_BELEGUNG = `${PROJEKT}/rest/v1/rpc/belegung?apikey=${encodeURIComponent(ANM.schluessel || "")}`;
+  if (SERVER && !URL_FN) console.error('config.js: anmeldung.modus ist "supabase", aber "projekt" fehlt.');
   // Wie lange die Seite höchstens auf eine Antwort wartet.
-  const WARTEN_SENDEN = MODUS === "supabase" ? 20000 : 60000;
+  const WARTEN_SENDEN = 20000;
   const SIM_KEY = `reckingen-sim-${JAHR}`;
   const SIM_MAIL = `reckingen-sim-mails-${JAHR}`;
 
@@ -314,13 +312,14 @@
   };
 
   // Antwort-Arten von senden():
-  //   { ok: true, nummer, neu }               gespeichert
+  //   { ok: true, bestaetigen: true }         neu: Mail mit Link zum Bestätigen ist unterwegs
+  //   { ok: false, grund: "link-unterwegs" }  Link vor weniger als 10 Minuten verschickt
+  //   { ok: true, nummer, neu }               gespeichert (Änderung; im Testbetrieb auch neu)
   //   { ok: false, grund: "mail-vorhanden" }  Mail hat schon eine Buchung, Nummer ist per Mail unterwegs
   //   { ok: false, grund: "nicht-gefunden" }  Nummer und Mail passen nicht zusammen
   //   { ok: false, grund: "fehler", text }    technischer Fehler
-  // Apps Script braucht beim Kaltstart mit Sperre und Mailversand gut 30 s.
-  async function holen(url, opts, wartenMs = 25000) {
-    if (!URL_SHEET) throw new Error("Keine Adresse für die Anmeldungen eingestellt");
+  async function holen(url, opts, wartenMs = 15000) {
+    if (!URL_FN) throw new Error("Keine Adresse für die Anmeldungen eingestellt");
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), wartenMs);
     try {
@@ -329,9 +328,8 @@
       return await r.json();
     } finally { clearTimeout(t); }
   }
-  // text/plain: keine Vorabfrage (CORS), Apps Script liest den Text als JSON.
-  // Nur «senden» wartet länger (beim Sheet: Kaltstart, Sperre, Mail); die anderen bleiben bei 25 s.
-  const post = (body, wartenMs) => holen(URL_SHEET, {
+  // text/plain: keine Vorabfrage (CORS), die Funktion liest den Text als JSON.
+  const post = (body, wartenMs) => holen(URL_FN, {
     method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body),
   }, wartenMs);
 
@@ -342,7 +340,7 @@
       const daten = JSON.parse(JSON.stringify(anm));
       daten.kontakt.mail = normMail(daten.kontakt.mail);
       if (SERVER) {
-        try { return await post({ aktion: "senden", nummer: nummer || "", anmeldung: daten }, WARTEN_SENDEN); }
+        try { return await post({ aktion: "senden", v: 2, nummer: nummer || "", anmeldung: daten }, WARTEN_SENDEN); }
         catch (e) {
           // Abbruch nach Wartezeit: Der Server hat vielleicht trotzdem gespeichert.
           if (e && e.name === "AbortError") return { ok: false, grund: "keine-antwort", text: "keine Antwort" };
@@ -376,6 +374,18 @@
       sim.speichern(l);
       const simMail = sim.mail(a.kontakt.mail, mailBestaetigung(a, seitenLink(a.nummer), true));
       return { ok: true, nummer: a.nummer, neu: true, warteliste: a.warteliste, simMail };
+    },
+
+    // Link aus der Mail. ansehen: nur die Angaben holen ({ ok: true, offen: true, anmeldung }).
+    // Sonst bestätigen. Antworten:
+    //   { ok: true, nummer, neu, warteliste, anmeldung }  jetzt fest
+    //   { ok: false, grund: "link-ungueltig" }             abgelaufen, ersetzt oder schon benutzt
+    //   { ok: false, grund: "mail-vorhanden", mail }       Adresse hat schon eine Buchung
+    //   { ok: false, grund: "geschlossen" | "fehler" }
+    async bestaetigen(token, ansehen) {
+      if (!SERVER) return { ok: false, grund: "link-ungueltig" };
+      try { return await post({ aktion: "bestaetigen", token: String(token || ""), ansehen: !!ansehen }, WARTEN_SENDEN); }
+      catch (e) { return { ok: false, grund: "fehler", text: String(e.message || e) }; }
     },
 
     // Buchung zum Ändern holen. Braucht Nummer UND Mail.
@@ -426,9 +436,9 @@
       if (SERVER) {
         try {
           const j = await holen(URL_BELEGUNG, {}, 10000);
-          const belegt = MODUS === "supabase" ? j : j.ok && j.belegt;
+          const belegt = j;
           if (!Array.isArray(belegt)) throw new Error("keine Belegung");
-          return { belegt: grund.map((g, i) => g + (Number(belegt[i]) || 0)), live: true, stand: j.stand || null };
+          return { belegt: grund.map((g, i) => g + (Number(belegt[i]) || 0)), live: true, stand: null };
         } catch (e) {
           console.warn("Belegung konnte nicht geladen werden, nehme config.js:", e);
           return { belegt: grund, live: false, stand: null };

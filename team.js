@@ -47,7 +47,7 @@
           : "Die Anmeldungen sind gerade nicht erreichbar.");
         return;
       }
-      zeigen(r.anmeldungen || [], [], r.mailProbleme || []);
+      zeigen(r.anmeldungen || [], [], r.mailProbleme || [], Number(r.unbestaetigt) || 0);
     } else {
       const r = await S.alle();
       zeigen(r.anmeldungen || [], r.mails || []);
@@ -73,7 +73,7 @@
 
   /* ---------- Anzeigen ---------- */
 
-  function zeigen(alle, mails, mailProbleme = []) {
+  function zeigen(alle, mails, mailProbleme = [], unbestaetigt = 0) {
     const aktiv = L.aktive(alle);
     const grund = L.grundBelegung();
     const pro = Array.from({ length: N }, () => ({ erw: 0, juki: 0, baby: 0, wl: 0 }));
@@ -104,6 +104,9 @@
     // replaceChildren macht aus null den Text «null», darum filtern.
     main.replaceChildren(...[
       kz,
+      unbestaetigt ? el("p", { class: "fine", text: unbestaetigt === 1
+        ? "Eine Anmeldung wartet noch auf die Bestätigung per Mail. Sie zählt erst, wenn die Familie den Link anklickt, und verfällt nach 7 Tagen."
+        : `${unbestaetigt} Anmeldungen warten noch auf die Bestätigung per Mail. Sie zählen erst, wenn die Familien den Link anklicken, und verfallen nach 7 Tagen.` }) : null,
       mailProbleme.length ? abschnitt("Mails, die nicht rausgingen", mailProblemListe(mailProbleme)) : null,
       abschnitt("Belegung pro Nacht", belegungTabelle(pro, grund)),
       abschnitt("Anmeldungen", anmeldungenListe(alle)),

@@ -14,7 +14,7 @@ window.LAGER = {
   anmeldeschluss: null,
 
   // Schlafplätze im Lagerhaus. Die Belegung pro Nacht rechnet die Seite
-  // selbst aus den Anmeldungen aus (Google Sheet, siehe BACKEND.md).
+  // selbst aus den Anmeldungen aus (Datenbank, siehe BACKEND.md).
   // "belegtProNacht" zählt nur Plätze, die nicht über das Formular kamen
   // (z. B. Leute, die per Telefon zugesagt haben). Eine Zahl pro Nacht.
   plaetze: 45,
@@ -60,7 +60,7 @@ window.LAGER = {
   // und Kurtaxe pro Nacht. volljaehrig: zählt als erwachsene Begleitperson
   // (jede Anmeldung braucht mindestens eine). logis: false heisst kein eigenes
   // Bett, also kein Logis, keine Nebenkosten und kein Schlafplatz in der
-  // Belegung. Gleiche Liste in backend/Code.gs.
+  // Belegung. Gleiche Liste in supabase/functions/anmeldung/lager.ts.
   kategorien: [
     { key: "erwachsen", titel: "Erwachsen", hinweis: "ab 18", punkte: 1, kurtaxe: 4, volljaehrig: true },
     { key: "jugendlich", titel: "Jugendlich", hinweis: "16 bis 17 oder in Ausbildung bis 25", punkte: 0.5, kurtaxe: 4, volljaehrig: true },

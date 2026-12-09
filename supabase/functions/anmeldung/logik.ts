@@ -1,4 +1,4 @@
-// Regeln und Mailtexte, übernommen aus backend/Code.gs (Google-Version).
+// Regeln und Mailtexte (übernommen aus der früheren Google-Version).
 // Ohne Datenbank und ohne Netz, damit sie sich direkt testen lassen.
 
 import { type Kategorie, LAGER } from "./lager.ts";
@@ -214,5 +214,36 @@ export function mailTeam(was: string, a: Buchung): Mail {
       (a.essen ? `\n\nEssen: ${a.essen}` : "") + (a.bemerkung ? `\n\nBemerkung: ${a.bemerkung}` : "") +
       ((a.warteliste || []).length ? `\n\nWarteliste für: ${a.warteliste.join(", ")}` : "") +
       `\n\nAlle Anmeldungen: ${LAGER.seite}team.html`,
+  };
+}
+
+// ---------- Bestätigen per Link ----------
+
+// Zufälliger Link-Schlüssel (32 Bytes, base64url). In der Datenbank steht nur
+// seine Prüfsumme, der Schlüssel selbst nur in der Mail.
+export function neuesToken() {
+  const b = crypto.getRandomValues(new Uint8Array(32));
+  return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+export const tokenGueltig = (t: unknown) => typeof t === "string" && /^[A-Za-z0-9_-]{43}$/.test(t);
+export async function tokenHash(t: string) {
+  const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)));
+  return [...h].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+export const TAGE_GUELTIG = 7;
+
+// Bewusst ohne Namen und ohne Text aus dem Formular: Wer eine fremde Adresse
+// eingibt, kann so nichts Eigenes in eine Mail von uns schreiben.
+export function mailBestaetigen(token: string): Mail {
+  return {
+    betreff: `Bitte bestätigen: Anmeldung ${LAGER.titel}`,
+    text:
+      "Hallo\n\n" +
+      `Mit dieser Mailadresse wurde eine Anmeldung für ${LAGER.titel} ausgefüllt. ` +
+      "Sie gilt erst, wenn ihr sie bestätigt: Link öffnen, Angaben prüfen und auf «Anmeldung bestätigen» klicken.\n" +
+      `${LAGER.seite}?bestaetigen=${token}#anmeldung\n\n` +
+      `Der Link gilt ${TAGE_GUELTIG} Tage. Nach dem Bestätigen bekommt ihr eine Mail mit der Buchungsnummer.\n\n` +
+      "Habt ihr euch nicht angemeldet? Dann könnt ihr diese Mail ignorieren, es passiert nichts.\n\n" +
+      "Liebe Grüsse\nLisa und Angelika",
   };
 }

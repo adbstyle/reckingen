@@ -223,7 +223,7 @@
     },
   };
 
-  // Belegung aus den Anmeldungen holen (Google Sheet oder Simulation).
+  // Belegung aus den Anmeldungen holen (Datenbank oder Simulation).
   if (window.LAGERLOGIK) {
     window.LAGERLOGIK.speicher.belegung().then((r) => {
       window.RECK.setBelegung(r.belegt);
