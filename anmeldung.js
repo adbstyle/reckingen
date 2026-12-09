@@ -742,8 +742,8 @@
       r && r.mailFehler
         ? el("p", { class: "receipt__warn ok__warn", text: "Die Mail an euch konnte gerade nicht verschickt werden. Notiert euch die Buchungsnummer, wir melden uns." })
         : neu
-          ? el("p", {}, `Wir haben sie an ${d.kontakt.mail} geschickt. Mit Buchungsnummer und Mailadresse könnt ihr die Anmeldung später ändern.`)
-          : el("p", {}, `Wir haben euch die geänderten Angaben an ${d.kontakt.mail} geschickt.`),
+          ? el("p", {}, `Wir schicken sie euch in den nächsten Minuten an ${d.kontakt.mail}. Mit Buchungsnummer und Mailadresse könnt ihr die Anmeldung später ändern.`)
+          : el("p", {}, `Wir schicken euch die geänderten Angaben in den nächsten Minuten an ${d.kontakt.mail}.`),
       el("ul", { class: "ok__liste" }, d.personen.map((p) => {
         const e = L.einteilung(p);
         const gruppe = e ? (e.hinweis ? `${e.titel}, ${e.hinweis}` : e.titel) : "?";

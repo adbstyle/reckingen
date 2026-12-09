@@ -22,6 +22,7 @@ export const nummerNorm = (s: unknown) => String(s || "").toUpperCase().replace(
 export const vorname = (a: { kontakt: Kontakt }) => String(a.kontakt.name).split(" ")[0];
 
 const MAIL_MUSTER = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*\.[A-Za-z]{2,}$/;
+export const mailGueltig = (m: string) => m.length <= 120 && MAIL_MUSTER.test(m);
 
 // ---------- Kategorien ----------
 

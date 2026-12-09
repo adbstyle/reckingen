@@ -10,7 +10,7 @@
 import postgres from "npm:postgres@3.4.5";
 import { LAGER } from "./lager.ts";
 import {
-  type Buchung, type Daten, geschlossen, kosten, type Mail, mailAbmeldung, mailBestaetigung, mailNorm, mailNummer,
+  type Buchung, type Daten, geschlossen, kosten, type Mail, mailAbmeldung, mailBestaetigung, mailGueltig, mailNorm, mailNummer,
   mailTeam, neueNummer, nummerNorm, pruefen, txt, warteliste,
 } from "./logik.ts";
 
@@ -69,6 +69,9 @@ Deno.serve(async (req) => {
 // ---------- Lesen und Schreiben ----------
 
 async function sperren(tx: Tx) { await tx`select pg_advisory_xact_lock(${SPERRE})`; }
+// Sperre pro Zähler (Mailadresse, Team-Passwort): Prüfen und Hochzählen am Stück,
+// damit viele gleichzeitige Versuche nicht alle an der Grenze vorbeikommen.
+async function sperrenFuer(tx: Tx, schluessel: string) { await tx`select pg_advisory_xact_lock(1, hashtext(${schluessel}))`; }
 
 function alsBuchung(r: any): Buchung {
   return {
@@ -166,6 +169,9 @@ async function senden(tx: Tx, body: Record<string, any>): Promise<Ergebnis> {
 
 async function laden(tx: Tx, body: Record<string, any>): Promise<Ergebnis> {
   const mail = mailNorm(body.mail);
+  // Ungültige Adressen gar nicht erst zählen (sonst füllt Unsinn die Tabelle zaehler).
+  if (!mailGueltig(mail)) return { antwort: { ok: false, grund: "nicht-gefunden" } };
+  await sperrenFuer(tx, "v:" + mail);
   if (!await darfVersuchen(tx, mail)) return { antwort: { ok: false, grund: "zu-viele-versuche" } };
   const [r] = await tx`select nummer, lfd, status, daten, erstellt, geaendert from public.anmeldungen
     where nummer = ${nummerNorm(body.nummer)} and mail = ${mail} and status = 'aktiv'`;
@@ -176,6 +182,7 @@ async function laden(tx: Tx, body: Record<string, any>): Promise<Ergebnis> {
 // Antwort ist immer gleich, damit niemand herausfindet, wer angemeldet ist.
 async function nummerSenden(tx: Tx, body: Record<string, any>): Promise<Ergebnis> {
   const mail = mailNorm(body.mail);
+  if (!mailGueltig(mail)) return { antwort: { ok: true } };
   const [r] = await tx`select nummer, lfd, status, daten, erstellt, geaendert from public.anmeldungen
     where mail = ${mail} and status = 'aktiv'`;
   const mails = r && await darfMailen(tx, mail) ? [await mailAnlegen(tx, r.nummer, "teilnehmende", mail, mailNummer(alsBuchung(r)))] : [];
@@ -184,6 +191,8 @@ async function nummerSenden(tx: Tx, body: Record<string, any>): Promise<Ergebnis
 
 async function stornieren(tx: Tx, body: Record<string, any>): Promise<Ergebnis> {
   const mail = mailNorm(body.mail);
+  if (!mailGueltig(mail)) return { antwort: { ok: false, grund: "nicht-gefunden" } };
+  await sperrenFuer(tx, "v:" + mail);
   if (!await darfVersuchen(tx, mail)) return { antwort: { ok: false, grund: "zu-viele-versuche" } };
   await sperren(tx);
   const [r] = await tx`update public.anmeldungen set status = 'storniert', geaendert = now()
@@ -206,10 +215,15 @@ async function gleich(a: string, b: string) {
 // Nach 20 falschen Passwörtern 15 Minuten gesperrt.
 async function team(body: Record<string, any>) {
   const pw = Deno.env.get("TEAM_PASSWORT") || "";
-  const gesperrt = await sql.begin(async (tx) => (await stand(tx, "pw")) >= 20);
-  if (gesperrt) return { ok: false, grund: "zu-viele-versuche" };
-  if (!pw || !await gleich(String(body.passwort || ""), pw)) {
-    await sql.begin((tx) => zaehlen(tx, "pw", 900));
+  const pruefung = await sql.begin(async (tx) => {
+    await sperrenFuer(tx, "pw");
+    if ((await stand(tx, "pw")) >= 20) return "zu-viele-versuche";
+    if (pw && await gleich(String(body.passwort || ""), pw)) return "ok";
+    await zaehlen(tx, "pw", 900);
+    return "passwort";
+  });
+  if (pruefung === "zu-viele-versuche") return { ok: false, grund: pruefung };
+  if (pruefung === "passwort") {
     await new Promise((r) => setTimeout(r, 800));
     return { ok: false, grund: "passwort" };
   }
@@ -226,6 +240,10 @@ const MAX_VERSUCHE = 5;
 
 // Verschickt fällige Mails (oder nur die mit diesen IDs). Läuft nach jeder
 // Aktion und alle 10 Minuten über pg_cron, um Fehlgeschlagenes nachzuholen.
+// Höchstens 5 pro Lauf: 5 × 30 s Wartezeit bleiben unter der Frist von 10 Minuten,
+// so beansprucht kein zweiter Lauf eine Mail, die noch an der Reihe ist.
+// Das Mail-Skript merkt sich die Kennung und verschickt dieselbe Mail nie zweimal,
+// auch wenn hier die Antwort verloren ging und die Mail nochmals drankommt.
 async function versenden(nurIds: number[] | null) {
   const url = await einstellung(sql, "mail_url");
   const schluessel = Deno.env.get("MAIL_SCHLUESSEL") || "";
@@ -236,8 +254,8 @@ async function versenden(nurIds: number[] | null) {
       select id from public.mails
       where status in ('offen', 'unterwegs') and naechster <= now()
         ${nurIds ? sql`and id = any(${nurIds})` : sql``}
-      order by id for update skip locked limit 20)
-    returning id, art, an, betreff, text, versuche`;
+      order by id for update skip locked limit 5)
+    returning id, art, an, betreff, text, versuche, extract(epoch from erstellt)::bigint as seit`;
   let gesendet = 0;
   for (const m of faellig) {
     let ergebnis: { ok?: boolean; grund?: string } = {};
@@ -246,7 +264,7 @@ async function versenden(nurIds: number[] | null) {
       const r = await fetch(url, {
         method: "POST", redirect: "follow", signal: AbortSignal.timeout(30_000),
         headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ schluessel, art: m.art, an: m.an, betreff: m.betreff, text: m.text }),
+        body: JSON.stringify({ schluessel, kennung: `${m.id}-${m.seit}`, art: m.art, an: m.an, betreff: m.betreff, text: m.text }),
       });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       ergebnis = await r.json();

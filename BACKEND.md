@@ -46,6 +46,11 @@ Diese Schritte macht Adrian selbst. Passwörter und Schlüssel tippt Claude nich
    `TEAM_PASSWORT` eintragen (darf das bisherige sein).
 4. Claude kann danach testen, ob Mails rausgehen.
 
+In der Tabelle `einstellungen` stehen ausserdem `mail_url` (Adresse des
+Mail-Skripts, endet auf `/exec`) und `functions_url`
+(`https://<ref>.supabase.co/functions/v1/anmeldung`, fürs Nachholen per
+pg_cron). Beides trägt Claude beim Einrichten ein.
+
 Die Adressen fürs Team stehen nicht im Code, sondern in der Datenbank
 (Tabelle `einstellungen`, Zeile `team_mails`, mit Komma getrennt). Ändern im
 Supabase-Dashboard unter **Table Editor → einstellungen**.
@@ -56,8 +61,8 @@ Supabase-Dashboard unter **Table Editor → einstellungen**.
   die Regeln gegen die alte Google-Version und `config.js`.
   `supabase/tests/integration_test.ts` spielt den ganzen Ablauf gegen ein
   lokales Postgres durch (Anleitung oben in der Datei). Hochladen mit der
-  Supabase-CLI (`supabase functions deploy anmeldung --no-verify-jwt`) oder
-  durch Claude.
+  Supabase-CLI (`supabase functions deploy anmeldung`; `supabase/config.toml`
+  schaltet die JWT-Prüfung ab, die Funktion prüft selbst) oder durch Claude.
 - **Lagerdaten jedes Jahr:** `config.js`, `supabase/functions/anmeldung/lager.ts`
   und die Tabelle `public.lager` (von, Nächte) müssen zusammenpassen. Der Test
   prüft das.
@@ -84,7 +89,7 @@ Beispieldaten.
 ## Grenzen
 
 - **Mail-Kontingent:** Gmail erlaubt rund 100 Empfänger pro Tag. Wird es knapp, kommen die Team-Kopien später; Mails an Familien haben Vorrang.
-- **Mails kommen ein paar Sekunden nach der Bestätigung.** Geht eine auch nach 5 Versuchen nicht raus, steht sie in der Team-Ansicht unter «Mails, die nicht rausgingen».
+- **Mails kommen ein paar Sekunden nach der Bestätigung.** Das Mail-Skript verschickt dieselbe Mail nie zweimal. Geht eine auch nach 5 Versuchen nicht raus, steht sie in der Team-Ansicht unter «Mails, die nicht rausgingen».
 - **`anmeldeschluss`** in `lager.ts`: danach keine neuen Anmeldungen mehr, Ändern und Abmelden geht weiter.
 - **`maxNeuProStunde`:** höchstens 30 neue Anmeldungen pro Stunde (Schutz gegen Bots).
 - **Fehlversuche:** 10 falsche Kombinationen von Nummer und Mail pro Adresse, dann eine Stunde Pause. Team-Passwort: 20 Fehlversuche, dann 15 Minuten Pause.

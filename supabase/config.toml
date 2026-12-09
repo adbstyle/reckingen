@@ -1,0 +1,4 @@
+# Nur was vom Standard abweicht. Die Seite und pg_cron schicken kein JWT mit,
+# die Funktion prüft selbst (Team-Passwort, Buchungsnummer + Mail, Zähler).
+[functions.anmeldung]
+verify_jwt = false

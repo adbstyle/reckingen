@@ -28,10 +28,15 @@ function doPost(e) {
   if (!an.length || an.length > MAX_EMPFAENGER || an.some((x) => !muster.test(x) || x.length > 120)) return antwort_({ ok: false, grund: 'empfaenger' });
   const betreff = String(b.betreff || '').slice(0, 200), text = String(b.text || '').slice(0, 20000);
   if (!betreff || !text) return antwort_({ ok: false, grund: 'leer' });
+  // Gleiche Kennung schon verschickt (Antwort ging unterwegs verloren): nicht nochmals.
+  const kennung = typeof b.kennung === 'string' ? 'g:' + b.kennung.slice(0, 60) : '';
+  const cache = CacheService.getScriptCache();
+  if (kennung && cache.get(kennung)) return antwort_({ ok: true, doppelt: true });
   try {
     const rest = MailApp.getRemainingDailyQuota();
     if (rest < an.length + (b.art === 'team' ? RESERVE_TEAM : 0)) return antwort_({ ok: false, grund: 'kontingent' });
     MailApp.sendEmail({ to: an.join(','), subject: betreff, body: text, name: ABSENDER, replyTo: ANTWORT_AN });
+    if (kennung) cache.put(kennung, '1', 21600);  // 6 Stunden, länger als alle Wiederholungen
     return antwort_({ ok: true });
   } catch (err) {
     console.error('Mail fehlgeschlagen: ' + err);

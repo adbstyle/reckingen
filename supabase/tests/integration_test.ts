@@ -155,6 +155,20 @@ Deno.test({
       assertEquals((await post({ aktion: "laden", nummer: "R27-XXXXXX", mail: "anders@example.ch" })).grund, "nicht-gefunden");
     });
 
+    await t.step("Unsinn als Mailadresse: kein Zähler, keine Zeile", async () => {
+      const vorher = (await sql`select count(*)::int n from public.zaehler`)[0].n;
+      for (const m of ["x".repeat(5000), "keine-mail", ""]) {
+        assertEquals((await post({ aktion: "laden", nummer: "R27-XXXXXX", mail: m })).grund, "nicht-gefunden");
+        assertEquals((await post({ aktion: "stornieren", nummer: "R27-XXXXXX", mail: m })).grund, "nicht-gefunden");
+        assertEquals((await post({ aktion: "nummer", mail: m })).ok, true);
+      }
+      assertEquals((await sql`select count(*)::int n from public.zaehler`)[0].n, vorher);
+    });
+
+    await t.step("Mails tragen eine Kennung (gegen doppelten Versand)", () => {
+      assert(postfach.length > 0 && postfach.every((m) => /^\d+-\d+$/.test(m.kennung)));
+    });
+
     await t.step("Nummer vergessen: immer gleiche Antwort", async () => {
       assertEquals((await post({ aktion: "nummer", mail: "niemand@example.ch" })).ok, true);
       assertEquals((await post({ aktion: "nummer", mail: "a@example.ch" })).ok, true);
@@ -201,7 +215,12 @@ Deno.test({
       assertEquals(r.ok, true);
       assert(r.anmeldungen.length >= 6);
       assert(r.anmeldungen.some((a: any) => a.status === "storniert"));
-      await sql`update public.zaehler set n = 20 where schluessel = 'pw'`;
+      // 25 falsche gleichzeitig: genau bis 20 gezählt, der Rest abgewiesen.
+      await sql`delete from public.zaehler where schluessel = 'pw'`;
+      const viele = await Promise.all(Array.from({ length: 25 }, () => post({ aktion: "team", passwort: "falsch" })));
+      assertEquals(viele.filter((x) => x.grund === "passwort").length, 20);
+      assertEquals(viele.filter((x) => x.grund === "zu-viele-versuche").length, 5);
+      assertEquals((await sql`select n from public.zaehler where schluessel = 'pw'`)[0].n, 20);
       assertEquals((await post({ aktion: "team", passwort: "test-passwort" })).grund, "zu-viele-versuche");
       await sql`delete from public.zaehler where schluessel = 'pw'`;
     });

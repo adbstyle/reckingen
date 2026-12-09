@@ -7,9 +7,11 @@
 create table public.lager (
   id boolean primary key default true check (id),
   von date not null,
-  naechte int not null check (naechte between 1 and 14)
+  naechte int not null check (naechte between 1 and 14),
+  -- Kategorien ohne eigenes Bett (logis: false), zählen nicht zur Belegung.
+  ohne_bett text[] not null
 );
-insert into public.lager (von, naechte) values ('2027-07-31', 7);
+insert into public.lager (von, naechte, ohne_bett) values ('2027-07-31', 7, '{kleinkind}');
 
 -- Nicht-geheime Einstellungen der Edge Function (nicht im öffentlichen Repo):
 -- team_mails (Komma-Liste), mail_url (Web-App-URL des Mail-Skripts).
@@ -18,6 +20,8 @@ create table public.einstellungen (
   wert text not null default ''
 );
 insert into public.einstellungen (schluessel) values ('team_mails'), ('mail_url');
+-- functions_url: https://<ref>.supabase.co/functions/v1/anmeldung (für das Nachholen per pg_cron)
+insert into public.einstellungen (schluessel) values ('functions_url');
 
 -- Eine Zeile pro Buchung. «daten» ist die ganze Buchung wie früher im Sheet
 -- (kontakt, personen, essen, bemerkung, warteliste, schaetzung, provisorisch).
@@ -68,7 +72,7 @@ alter table public.zaehler enable row level security;
 revoke all on public.lager, public.einstellungen, public.anmeldungen, public.mails, public.zaehler from anon, authenticated;
 revoke all on sequence public.lfd_seq from anon, authenticated;
 
--- Belegung pro Nacht: Personen mit Bett (alle ausser Kleinkind) aus aktiven
+-- Belegung pro Nacht: Personen mit Bett (Kategorie nicht in lager.ohne_bett) aus aktiven
 -- Buchungen, ohne Nächte auf der Warteliste. Gleiche Regel wie belegung_ in Code.gs.
 create function public.belegung()
 returns int[]
@@ -85,7 +89,7 @@ as $$
     from public.anmeldungen a
     cross join lateral jsonb_array_elements(a.daten -> 'personen') as p(person)
     where a.status = 'aktiv'
-      and coalesce(p.person ->> 'kat', '') <> 'kleinkind'
+      and coalesce(p.person ->> 'kat', '') <> all (l.ohne_bett)
       and coalesce((p.person -> 'naechte' ->> g.i)::int, 0) = 1
       and not coalesce(a.daten -> 'warteliste', '[]'::jsonb) ? to_char(l.von + g.i, 'YYYY-MM-DD')
   ) z on true;

@@ -45,7 +45,8 @@ Deno.test("LAGER stimmt mit config.js überein", () => {
 
 Deno.test("Migration hat dieselben Lagerdaten", () => {
   const sql = lies("supabase/migrations/001_anmeldung.sql");
-  assert(sql.includes(`values ('${LAGER.von}', ${LAGER.naechte})`), "public.lager passt nicht zu LAGER");
+  const ohneBett = LAGER.kategorien.filter((k) => k.logis === false).map((k) => k.key).join(",");
+  assert(sql.includes(`values ('${LAGER.von}', ${LAGER.naechte}, '{${ohneBett}}')`), "public.lager passt nicht zu LAGER");
 });
 
 Deno.test("pruefen: gleich wie Code.gs", () => {
