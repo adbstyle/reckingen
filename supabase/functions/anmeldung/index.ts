@@ -1,0 +1,270 @@
+// Edge Function «anmeldung»: Anmelden, Ändern, Abmelden, Nummer schicken,
+// Team-Ansicht und Mailversand. Gleiche Schnittstelle wie früher backend/Code.gs:
+// POST, Körper JSON (als text/plain, damit der Browser keine Vorabfrage macht).
+//
+// Geheimnisse (Supabase → Edge Functions → Secrets, setzt Adrian):
+//   TEAM_PASSWORT    Passwort für team.html
+//   MAIL_SCHLUESSEL  gleicher Wert wie die Skripteigenschaft im Mail-Skript
+// Nicht geheim, in der Tabelle public.einstellungen: team_mails, mail_url.
+
+import postgres from "npm:postgres@3.4.5";
+import { LAGER } from "./lager.ts";
+import {
+  type Buchung, type Daten, geschlossen, kosten, type Mail, mailAbmeldung, mailBestaetigung, mailNorm, mailNummer,
+  mailTeam, neueNummer, nummerNorm, pruefen, txt, warteliste,
+} from "./logik.ts";
+
+declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
+
+const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 2, idle_timeout: 20, connect_timeout: 10 });
+type Tx = postgres.TransactionSql;
+
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "content-type, apikey, authorization, x-client-info",
+  "Access-Control-Max-Age": "86400",
+};
+const json = (o: unknown, status = 200) =>
+  new Response(JSON.stringify(o), { status, headers: { ...CORS, "Content-Type": "application/json; charset=utf-8" } });
+
+// Alle Schreibvorgänge laufen nacheinander (eine Sperre fürs ganze Lager),
+// damit zwei gleichzeitige Anmeldungen nicht dieselben letzten Plätze bekommen.
+const SPERRE = 2027_0731;
+
+type Ergebnis = { antwort: Record<string, unknown>; mails?: number[] };
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
+  if (req.method !== "POST") return json({ ok: true, hinweis: `Anmeldungen ${LAGER.titel}` });
+  const roh = await req.text();
+  if (roh.length > 60_000) return json({ ok: false, grund: "fehler", text: "Anfrage zu gross" }, 413);
+  let body: Record<string, any>;
+  try { body = JSON.parse(roh); } catch { return json({ ok: false, grund: "fehler", text: "Ungültige Anfrage" }, 400); }
+  if (!body || typeof body !== "object") return json({ ok: false, grund: "fehler", text: "Ungültige Anfrage" }, 400);
+
+  try {
+    let e: Ergebnis;
+    switch (body.aktion) {
+      case "senden": e = await sql.begin((tx) => senden(tx, body)) as Ergebnis; break;
+      case "laden": e = await sql.begin((tx) => laden(tx, body)) as Ergebnis; break;
+      case "nummer": e = await sql.begin((tx) => nummerSenden(tx, body)) as Ergebnis; break;
+      case "stornieren": e = await sql.begin((tx) => stornieren(tx, body)) as Ergebnis; break;
+      case "team": return json(await team(body));
+      case "mails": return json(await versenden(null));
+      default: return json({ ok: false, grund: "fehler", text: "Unbekannte Aktion" }, 400);
+    }
+    // Mails erst nach dem Speichern und ohne dass die Seite darauf wartet.
+    if (e.mails && e.mails.length) {
+      const p = versenden(e.mails).catch((err) => console.error("Mailversand:", err));
+      if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(p);
+    }
+    return json(e.antwort);
+  } catch (err) {
+    console.error(err);
+    return json({ ok: false, grund: "fehler", text: "Interner Fehler" }, 500);
+  }
+});
+
+// ---------- Lesen und Schreiben ----------
+
+async function sperren(tx: Tx) { await tx`select pg_advisory_xact_lock(${SPERRE})`; }
+
+function alsBuchung(r: any): Buchung {
+  return {
+    ...(r.daten as Daten), nummer: r.nummer, lfd: r.lfd, status: r.status,
+    erstellt: new Date(r.erstellt).toISOString(), geaendert: new Date(r.geaendert).toISOString(),
+  };
+}
+async function lesen(tx: Tx | typeof sql) {
+  const rows = await tx`select nummer, lfd, status, daten, erstellt, geaendert from public.anmeldungen order by lfd`;
+  return rows.map(alsBuchung);
+}
+
+async function einstellung(tx: Tx | typeof sql, schluessel: string) {
+  const [r] = await tx`select wert from public.einstellungen where schluessel = ${schluessel}`;
+  return r ? String(r.wert) : "";
+}
+
+async function mailAnlegen(tx: Tx, nummer: string, art: "teilnehmende" | "team", an: string, m: Mail) {
+  const [r] = await tx`insert into public.mails (nummer, art, an, betreff, text)
+    values (${nummer}, ${art}, ${an}, ${m.betreff}, ${m.text}) returning id`;
+  return Number(r.id);
+}
+async function teamMail(tx: Tx, was: string, a: Buchung) {
+  const team = (await einstellung(tx, "team_mails")).split(",").map((x) => x.trim()).filter(Boolean);
+  return team.length ? [await mailAnlegen(tx, a.nummer, "team", team.join(","), mailTeam(was, a))] : [];
+}
+
+// ---------- Begrenzungen (wie CacheService in Code.gs) ----------
+
+// Zählt plus dazu (Fenster in Sekunden) und gibt den neuen Stand zurück.
+async function zaehlen(tx: Tx, schluessel: string, sekunden: number, plus = 1) {
+  const [r] = await tx`
+    insert into public.zaehler (schluessel, n, bis) values (${schluessel}, ${plus}, now() + make_interval(secs => ${sekunden}))
+    on conflict (schluessel) do update set
+      n   = case when public.zaehler.bis < now() then excluded.n   else public.zaehler.n + excluded.n end,
+      bis = case when public.zaehler.bis < now() then excluded.bis else public.zaehler.bis end
+    returning n`;
+  return Number(r.n);
+}
+async function stand(tx: Tx, schluessel: string) {
+  const [r] = await tx`select n from public.zaehler where schluessel = ${schluessel} and bis >= now()`;
+  return r ? Number(r.n) : 0;
+}
+// Höchstens 10 Fehlversuche pro Adresse und Stunde (Öffnen, Ändern, Abmelden).
+const darfVersuchen = async (tx: Tx, mail: string) => (await stand(tx, "v:" + mailNorm(mail))) < 10;
+const fehlversuch = (tx: Tx, mail: string) => zaehlen(tx, "v:" + mailNorm(mail), 3600);
+// Höchstens eine «Nummer»-Mail pro Adresse und 10 Minuten.
+const darfMailen = async (tx: Tx, mail: string) => (await zaehlen(tx, "m:" + mail, 600)) === 1;
+// Höchstens maxNeuProStunde neue Buchungen pro Stunde, insgesamt.
+const darfNeu = async (tx: Tx) =>
+  (await zaehlen(tx, "neu:" + Math.floor(Date.now() / 3_600_000), 3700)) <= LAGER.maxNeuProStunde;
+
+// ---------- Aktionen ----------
+
+async function senden(tx: Tx, body: Record<string, any>): Promise<Ergebnis> {
+  const roh = body.anmeldung || {};
+  // Bot (verstecktes Feld ausgefüllt): still verwerfen.
+  if (txt(roh.website_url, 200)) return { antwort: { ok: true, nummer: "R00-000000", neu: true, warteliste: [] } };
+  const a = pruefen(roh);
+  if (typeof a === "string") return { antwort: { ok: false, grund: "fehler", text: a } };
+  await sperren(tx);
+  const alle = await lesen(tx);
+
+  if (body.nummer) {
+    if (!await darfVersuchen(tx, a.kontakt.mail)) return { antwort: { ok: false, grund: "zu-viele-versuche" } };
+    const alt = alle.find((x) => x.nummer === nummerNorm(body.nummer) && x.kontakt.mail === a.kontakt.mail && x.status !== "storniert");
+    if (!alt) { await fehlversuch(tx, a.kontakt.mail); return { antwort: { ok: false, grund: "nicht-gefunden" } }; }
+    a.warteliste = warteliste(a.personen, alle, alt.nummer);
+    a.schaetzung = Math.round(kosten(a.personen).mitte / 10) * 10;
+    const [r] = await tx`update public.anmeldungen set daten = ${tx.json(a as any)}, geaendert = now()
+      where nummer = ${alt.nummer} returning nummer, lfd, status, daten, erstellt, geaendert`;
+    const neu = alsBuchung(r);
+    const mails = [await mailAnlegen(tx, neu.nummer, "teilnehmende", neu.kontakt.mail, mailBestaetigung(neu, false)), ...await teamMail(tx, "Änderung", neu)];
+    return { antwort: { ok: true, nummer: neu.nummer, neu: false, warteliste: neu.warteliste }, mails };
+  }
+
+  if (geschlossen()) return { antwort: { ok: false, grund: "geschlossen" } };
+  const vorhanden = alle.find((x) => x.kontakt.mail === a.kontakt.mail && x.status !== "storniert");
+  if (vorhanden) {
+    const mails = await darfMailen(tx, vorhanden.kontakt.mail)
+      ? [await mailAnlegen(tx, vorhanden.nummer, "teilnehmende", vorhanden.kontakt.mail, mailNummer(vorhanden))] : [];
+    return { antwort: { ok: false, grund: "mail-vorhanden" }, mails };
+  }
+  if (!await darfNeu(tx)) return { antwort: { ok: false, grund: "fehler", text: "Gerade sehr viele Anmeldungen. Bitte in einer Stunde nochmals versuchen." } };
+  let nummer: string;
+  do { nummer = neueNummer(); } while (alle.some((x) => x.nummer === nummer));
+  a.warteliste = warteliste(a.personen, alle, null);
+  a.schaetzung = Math.round(kosten(a.personen).mitte / 10) * 10;
+  const [r] = await tx`insert into public.anmeldungen (nummer, mail, daten) values (${nummer}, ${a.kontakt.mail}, ${tx.json(a as any)})
+    returning nummer, lfd, status, daten, erstellt, geaendert`;
+  const neu = alsBuchung(r);
+  const mails = [await mailAnlegen(tx, nummer, "teilnehmende", neu.kontakt.mail, mailBestaetigung(neu, true)), ...await teamMail(tx, "Neue Anmeldung", neu)];
+  return { antwort: { ok: true, nummer, neu: true, warteliste: neu.warteliste }, mails };
+}
+
+async function laden(tx: Tx, body: Record<string, any>): Promise<Ergebnis> {
+  const mail = mailNorm(body.mail);
+  if (!await darfVersuchen(tx, mail)) return { antwort: { ok: false, grund: "zu-viele-versuche" } };
+  const [r] = await tx`select nummer, lfd, status, daten, erstellt, geaendert from public.anmeldungen
+    where nummer = ${nummerNorm(body.nummer)} and mail = ${mail} and status = 'aktiv'`;
+  if (!r) { await fehlversuch(tx, mail); return { antwort: { ok: false, grund: "nicht-gefunden" } }; }
+  return { antwort: { ok: true, anmeldung: alsBuchung(r) } };
+}
+
+// Antwort ist immer gleich, damit niemand herausfindet, wer angemeldet ist.
+async function nummerSenden(tx: Tx, body: Record<string, any>): Promise<Ergebnis> {
+  const mail = mailNorm(body.mail);
+  const [r] = await tx`select nummer, lfd, status, daten, erstellt, geaendert from public.anmeldungen
+    where mail = ${mail} and status = 'aktiv'`;
+  const mails = r && await darfMailen(tx, mail) ? [await mailAnlegen(tx, r.nummer, "teilnehmende", mail, mailNummer(alsBuchung(r)))] : [];
+  return { antwort: { ok: true }, mails };
+}
+
+async function stornieren(tx: Tx, body: Record<string, any>): Promise<Ergebnis> {
+  const mail = mailNorm(body.mail);
+  if (!await darfVersuchen(tx, mail)) return { antwort: { ok: false, grund: "zu-viele-versuche" } };
+  await sperren(tx);
+  const [r] = await tx`update public.anmeldungen set status = 'storniert', geaendert = now()
+    where nummer = ${nummerNorm(body.nummer)} and mail = ${mail} and status = 'aktiv'
+    returning nummer, lfd, status, daten, erstellt, geaendert`;
+  if (!r) { await fehlversuch(tx, mail); return { antwort: { ok: false, grund: "nicht-gefunden" } }; }
+  const a = alsBuchung(r);
+  const mails = [await mailAnlegen(tx, a.nummer, "teilnehmende", a.kontakt.mail, mailAbmeldung(a)), ...await teamMail(tx, "Abmeldung", a)];
+  return { antwort: { ok: true }, mails };
+}
+
+async function gleich(a: string, b: string) {
+  const h = async (s: string) => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
+  const [x, y] = await Promise.all([h(a), h(b)]);
+  let d = 0;
+  for (let i = 0; i < x.length; i++) d |= x[i] ^ y[i];
+  return d === 0;
+}
+
+// Nach 20 falschen Passwörtern 15 Minuten gesperrt.
+async function team(body: Record<string, any>) {
+  const pw = Deno.env.get("TEAM_PASSWORT") || "";
+  const gesperrt = await sql.begin(async (tx) => (await stand(tx, "pw")) >= 20);
+  if (gesperrt) return { ok: false, grund: "zu-viele-versuche" };
+  if (!pw || !await gleich(String(body.passwort || ""), pw)) {
+    await sql.begin((tx) => zaehlen(tx, "pw", 900));
+    await new Promise((r) => setTimeout(r, 800));
+    return { ok: false, grund: "passwort" };
+  }
+  const [anmeldungen, probleme] = await Promise.all([
+    lesen(sql),
+    sql`select erstellt, nummer, art, an, betreff, fehler from public.mails where status = 'fehlgeschlagen' order by erstellt desc limit 50`,
+  ]);
+  return { ok: true, anmeldungen, mailProbleme: probleme.map((m) => ({ ...m, erstellt: new Date(m.erstellt).toISOString() })) };
+}
+
+// ---------- Mailversand über das Mail-Skript (Gmail) ----------
+
+const MAX_VERSUCHE = 5;
+
+// Verschickt fällige Mails (oder nur die mit diesen IDs). Läuft nach jeder
+// Aktion und alle 10 Minuten über pg_cron, um Fehlgeschlagenes nachzuholen.
+async function versenden(nurIds: number[] | null) {
+  const url = await einstellung(sql, "mail_url");
+  const schluessel = Deno.env.get("MAIL_SCHLUESSEL") || "";
+  // Beanspruchen: «unterwegs» mit Frist, falls die Funktion mittendrin abbricht.
+  const faellig = await sql`
+    update public.mails set status = 'unterwegs', versuche = versuche + 1, naechster = now() + interval '10 minutes'
+    where id in (
+      select id from public.mails
+      where status in ('offen', 'unterwegs') and naechster <= now()
+        ${nurIds ? sql`and id = any(${nurIds})` : sql``}
+      order by id for update skip locked limit 20)
+    returning id, art, an, betreff, text, versuche`;
+  let gesendet = 0;
+  for (const m of faellig) {
+    let ergebnis: { ok?: boolean; grund?: string } = {};
+    try {
+      if (!url || !schluessel) throw new Error(!url ? "mail_url fehlt" : "MAIL_SCHLUESSEL fehlt");
+      const r = await fetch(url, {
+        method: "POST", redirect: "follow", signal: AbortSignal.timeout(30_000),
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ schluessel, art: m.art, an: m.an, betreff: m.betreff, text: m.text }),
+      });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      ergebnis = await r.json();
+    } catch (err) {
+      ergebnis = { ok: false, grund: String((err as Error).message || err) };
+    }
+    if (ergebnis.ok) {
+      gesendet++;
+      await sql`update public.mails set status = 'gesendet', fehler = null where id = ${m.id}`;
+    } else if (ergebnis.grund === "kontingent") {
+      // Gmail-Tageskontingent knapp: später nochmals, zählt nicht als Fehlversuch.
+      await sql`update public.mails set status = 'offen', versuche = versuche - 1, naechster = now() + interval '1 hour', fehler = 'Kontingent' where id = ${m.id}`;
+    } else if (m.versuche >= MAX_VERSUCHE) {
+      await sql`update public.mails set status = 'fehlgeschlagen', fehler = ${String(ergebnis.grund || "unbekannt").slice(0, 300)} where id = ${m.id}`;
+    } else {
+      await sql`update public.mails set status = 'offen', naechster = now() + make_interval(mins => ${10 * m.versuche}),
+        fehler = ${String(ergebnis.grund || "unbekannt").slice(0, 300)} where id = ${m.id}`;
+    }
+  }
+  return { ok: true, faellig: faellig.length, gesendet };
+}

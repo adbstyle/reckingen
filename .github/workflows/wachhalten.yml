@@ -1,0 +1,31 @@
+# Hält das Supabase-Gratisprojekt wach (pausiert sonst nach 7 Tagen ohne Zugriff)
+# und schaltet sich selbst wieder ein, damit GitHub den Zeitplan nach 60 Tagen
+# ohne Commits nicht abstellt. Schlägt der Abruf fehl, mailt GitHub dem Repo-Besitzer.
+name: Supabase wachhalten
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: config.js
+          sparse-checkout-cone-mode: false
+      - name: Belegung abrufen
+        run: |
+          PROJEKT=$(grep -o 'projekt: *"[^"]*"' config.js | sed 's/.*"\(.*\)"/\1/')
+          SCHLUESSEL=$(grep -o 'schluessel: *"[^"]*"' config.js | sed 's/.*"\(.*\)"/\1/')
+          if [ -z "$PROJEKT" ]; then echo "config.js: noch kein Supabase-Projekt eingetragen"; exit 0; fi
+          curl -fsS --retry 3 --retry-delay 20 --max-time 30 "$PROJEKT/rest/v1/rpc/belegung?apikey=$SCHLUESSEL"
+      - name: Zeitplan aktiv halten
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/wachhalten.yml/enable"

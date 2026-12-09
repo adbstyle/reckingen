@@ -1,6 +1,6 @@
 // Gemeinsame Logik für Anmeldeseite (index.html) und Team-Ansicht (team.html):
 // Alterskategorie, Kosten pro Person, Belegung pro Nacht, Export fürs
-// Abrechnungs-Excel und der Speicher (Simulation im Browser oder Google Sheet).
+// Abrechnungs-Excel und der Speicher (Simulation im Browser, Supabase oder altes Google Sheet).
 (function () {
   "use strict";
   const C = window.LAGER;
@@ -278,9 +278,19 @@
 
   /* ---------- Speicher ---------- */
 
-  const MODUS = C.anmeldung && C.anmeldung.modus === "sheet" ? "sheet" : "simulation";
-  const URL_SHEET = MODUS === "sheet" ? String(C.anmeldung.url || "") : "";
-  if (MODUS === "sheet" && !URL_SHEET) console.error("config.js: anmeldung.modus ist \"sheet\", aber anmeldung.url fehlt.");
+  // "supabase": Datenbank bei Supabase, "sheet": altes Google Sheet, sonst Simulation im Browser.
+  const ANM = C.anmeldung || {};
+  const MODUS = ANM.modus === "supabase" || ANM.modus === "sheet" ? ANM.modus : "simulation";
+  const SERVER = MODUS !== "simulation";
+  const PROJEKT = MODUS === "supabase" ? String(ANM.projekt || "").replace(/\/+$/, "") : "";
+  const URL_SHEET = MODUS === "supabase" ? (PROJEKT && `${PROJEKT}/functions/v1/anmeldung`)
+    : MODUS === "sheet" ? String(ANM.url || "") : "";
+  // Belegung direkt aus der Datenbank: GET ohne eigene Kopfzeilen, also ohne Vorabfrage.
+  const URL_BELEGUNG = MODUS === "supabase" ? `${PROJEKT}/rest/v1/rpc/belegung?apikey=${encodeURIComponent(ANM.schluessel || "")}`
+    : `${URL_SHEET}?aktion=belegung`;
+  if (SERVER && !URL_SHEET) console.error(`config.js: anmeldung.modus ist "${MODUS}", aber die Adresse fehlt.`);
+  // Wie lange die Seite höchstens auf eine Antwort wartet.
+  const WARTEN_SENDEN = MODUS === "supabase" ? 20000 : 60000;
   const SIM_KEY = `reckingen-sim-${JAHR}`;
   const SIM_MAIL = `reckingen-sim-mails-${JAHR}`;
 
@@ -320,7 +330,7 @@
     } finally { clearTimeout(t); }
   }
   // text/plain: keine Vorabfrage (CORS), Apps Script liest den Text als JSON.
-  // Nur «senden» wartet länger (Kaltstart, Sperre, Mail); die anderen bleiben bei 25 s.
+  // Nur «senden» wartet länger (beim Sheet: Kaltstart, Sperre, Mail); die anderen bleiben bei 25 s.
   const post = (body, wartenMs) => holen(URL_SHEET, {
     method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body),
   }, wartenMs);
@@ -331,8 +341,8 @@
     async senden(anm, nummer) {
       const daten = JSON.parse(JSON.stringify(anm));
       daten.kontakt.mail = normMail(daten.kontakt.mail);
-      if (MODUS === "sheet") {
-        try { return await post({ aktion: "senden", nummer: nummer || "", anmeldung: daten }, 60000); }
+      if (SERVER) {
+        try { return await post({ aktion: "senden", nummer: nummer || "", anmeldung: daten }, WARTEN_SENDEN); }
         catch (e) {
           // Abbruch nach Wartezeit: Der Server hat vielleicht trotzdem gespeichert.
           if (e && e.name === "AbortError") return { ok: false, grund: "keine-antwort", text: "keine Antwort" };
@@ -370,7 +380,7 @@
 
     // Buchung zum Ändern holen. Braucht Nummer UND Mail.
     async laden(nummer, mail) {
-      if (MODUS === "sheet") {
+      if (SERVER) {
         try { return await post({ aktion: "laden", nummer: normNummer(nummer), mail: normMail(mail) }); }
         catch (e) { return { ok: false, grund: "fehler", text: String(e.message || e) }; }
       }
@@ -382,7 +392,7 @@
     // Nummer vergessen: Antwort ist immer gleich, damit niemand ausprobieren
     // kann, welche Adressen angemeldet sind.
     async nummerSenden(mail) {
-      if (MODUS === "sheet") {
+      if (SERVER) {
         try { return await post({ aktion: "nummer", mail: normMail(mail) }); }
         catch (e) { return { ok: false, grund: "fehler", text: String(e.message || e) }; }
       }
@@ -393,7 +403,7 @@
     },
 
     async stornieren(nummer, mail) {
-      if (MODUS === "sheet") {
+      if (SERVER) {
         try { return await post({ aktion: "stornieren", nummer: normNummer(nummer), mail: normMail(mail) }); }
         catch (e) { return { ok: false, grund: "fehler", text: String(e.message || e) }; }
       }
@@ -413,11 +423,12 @@
     // Belegung pro Nacht (ohne Namen), für alle sichtbar.
     async belegung() {
       const grund = grundBelegung();
-      if (MODUS === "sheet") {
+      if (SERVER) {
         try {
-          const j = await holen(`${URL_SHEET}?aktion=belegung`, {});
-          if (!j.ok || !Array.isArray(j.belegt)) throw new Error("keine Belegung");
-          return { belegt: grund.map((g, i) => g + (Number(j.belegt[i]) || 0)), live: true, stand: j.stand || null };
+          const j = await holen(URL_BELEGUNG, {}, 10000);
+          const belegt = MODUS === "supabase" ? j : j.ok && j.belegt;
+          if (!Array.isArray(belegt)) throw new Error("keine Belegung");
+          return { belegt: grund.map((g, i) => g + (Number(belegt[i]) || 0)), live: true, stand: j.stand || null };
         } catch (e) {
           console.warn("Belegung konnte nicht geladen werden, nehme config.js:", e);
           return { belegt: grund, live: false, stand: null };
@@ -427,9 +438,9 @@
       return { belegt: grund.map((g, i) => g + b[i]), live: true, stand: null };
     },
 
-    // Alle Anmeldungen, nur fürs Team (im Sheet-Modus mit Team-Passwort).
+    // Alle Anmeldungen, nur fürs Team (auf dem Server mit Team-Passwort).
     async alle(passwort) {
-      if (MODUS === "sheet") {
+      if (SERVER) {
         try { return await post({ aktion: "team", passwort }); }
         catch (e) { return { ok: false, grund: "fehler", text: String(e.message || e) }; }
       }

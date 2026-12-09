@@ -1,109 +1,100 @@
-# Anmeldungen im Google Sheet
+# Anmeldungen: Supabase und Mailversand
 
-Das Formular auf der Seite schickt jede Anmeldung an ein Google Sheet.
-Ein kleines Skript im Sheet (Apps Script) speichert sie, verschickt die Mails
-mit der Buchungsnummer und meldet der Seite die Belegung pro Nacht. Von Hand
-nachführen muss niemand etwas.
+Das Formular schickt jede Anmeldung an eine kleine Funktion bei Supabase
+(Datenbank in Zürich). Sie prüft und speichert die Anmeldung, antwortet sofort
+und verschickt die Mails danach über ein Google-Skript von
+adrian.bader@gmail.com. Die Belegung pro Nacht kommt direkt aus der
+Datenbank. Von Hand nachführen muss niemand etwas.
 
-Einrichten dauert etwa 15 Minuten und braucht ein Google-Konto. Die Mails
-gehen von diesem Konto aus (Gmail erlaubt rund 100 pro Tag, das reicht).
+Bis Dezember 2026 lief alles über ein Google Sheet (`backend/Code.gs`). Das war
+zu langsam (4–7 Sekunden pro Anmeldung). Warum und wie umgebaut wurde:
+[docs/superpowers/specs/2026-12-09-supabase-backend-design.md](docs/superpowers/specs/2026-12-09-supabase-backend-design.md).
 
 ## Was es kann
 
-- **Anmelden:** Pro Person Name, Alterskategorie (Alter während des Lagers),
-  Nächte und Bettwäsche. Kurtaxe, Punkte und Kosten ergeben sich aus der Kategorie.
-- **Mail mit Buchungsnummer** (z. B. `R27-K3F3M6`) an die angegebene Adresse,
-  dazu eine Kopie an Lisa und Angelika.
-- **Eine Buchung pro Mailadresse.** Wer sich mit derselben Adresse nochmals
-  anmeldet, bekommt keine zweite Buchung, sondern per Mail die bestehende
-  Buchungsnummer.
-- **Ändern und abmelden** mit Buchungsnummer und Mailadresse. Den Link dazu
-  gibt es in jeder Mail.
-- **Nummer vergessen?** Mailadresse eingeben, die Nummer kommt per Mail.
-  Die Seite sagt dabei nie, ob eine Adresse angemeldet ist.
-- **Belegung pro Nacht** auf der Seite kommt live aus dem Sheet (nur Zahlen,
-  keine Namen).
-- **Team-Ansicht** (`team.html`, mit Passwort): alle Anmeldungen, Belegung,
-  Allergien, Export fürs Abrechnungs-Excel.
+- **Anmelden:** pro Person Name, Alterskategorie, Nächte und Bettwäsche.
+- **Mail mit Buchungsnummer** (z. B. `R27-K3F3M6`), dazu eine Kopie ans Team (`team_mails`).
+- **Eine Buchung pro Mailadresse.** Bei einer zweiten Anmeldung mit derselben Adresse kommt keine zweite Buchung, sondern die bestehende Nummer per Mail.
+- **Ändern und abmelden** mit Buchungsnummer und Mailadresse, Link in jeder Mail.
+- **Nummer vergessen?** Die Seite verrät dabei nie, ob eine Adresse angemeldet ist.
+- **Warteliste** pro Nacht, sobald alle 45 Betten belegt sind. Auch bei zwei gleichzeitigen Anmeldungen bekommt nur eine den letzten Platz.
+- **Team-Ansicht** (`team.html`, mit Passwort): alle Anmeldungen, Belegung, Allergien, Export fürs Abrechnungs-Excel, und Mails, die nicht rausgingen.
 
-## Einrichten
+## Die Teile
 
-1. Neues Google Sheet anlegen, z. B. «Reckingen 27 Anmeldungen».
-2. **Erweiterungen → Apps Script**. Den ganzen Inhalt von
-   [backend/Code.gs](backend/Code.gs) einfügen und speichern.
-3. Oben im Skript unter `LAGER` prüfen: Titel, Datum, Nächte, Plätze, Adresse
-   der Seite. Sie müssen zu `config.js` passen.
-4. **Projekteinstellungen** (Zahnrad) → **Skripteigenschaften** →
-   Eigenschaft `TEAM_PASSWORT` mit einem Passwort fürs Team anlegen, und
-   `TEAM_MAILS` mit den Adressen, die bei jeder Anmeldung eine Kopie
-   bekommen (mit Komma getrennt). So stehen sie nicht im öffentlichen Code.
-   Ist das Skript nicht an das Sheet gebunden (eigenständiges Projekt),
-   zusätzlich `TABELLE_ID` mit der ID aus der Sheet-URL.
-5. Im Editor die Funktion `einrichten` auswählen und ▶ **Ausführen**. Google
-   fragt nach Berechtigungen (Sheet bearbeiten, Mails senden): erlauben. Danach
-   gibt es die Blätter «Anmeldungen», «Personen» und «Übernachtungen».
-6. **Bereitstellen → Neue Bereitstellung**, Typ **Web-App**.
-   Ausführen als: **Ich**. Zugriff: **Jeder**. Bereitstellen und die
-   Web-App-URL kopieren (endet auf `/exec`).
-7. In `config.js`:
+| Teil | Wo | Aufgabe |
+|---|---|---|
+| Datenbank | Supabase-Projekt «reckingen», [supabase/migrations/](supabase/migrations/) | Buchungen, Mail-Warteschlange, Zähler. Von aussen nur `belegung()` lesbar. |
+| Funktion «anmeldung» | [supabase/functions/anmeldung/](supabase/functions/anmeldung/) | Anmelden, Ändern, Abmelden, Team-Ansicht, Mails in die Warteschlange und verschicken. Regeln und Mailtexte in `logik.ts`, Lagerdaten in `lager.ts`. |
+| Mail-Skript | Apps Script «Reckingen 27 Mailversand», [backend/mail/](backend/mail/) | Verschickt fertige Mails über Gmail. Kennt keine Anmeldungen. |
+| Nachholen | pg_cron alle 10 Minuten | Mails, die nicht rausgingen, nochmals versuchen (bis 5 Mal). |
+| Wachhalten | [.github/workflows/wachhalten.yml](.github/workflows/wachhalten.yml) | Täglicher Abruf, damit das Gratisprojekt nicht einschläft. |
 
-   ```js
-   anmeldung: {
-     modus: "sheet",
-     url: "https://script.google.com/macros/s/…/exec",
-   },
-   ```
+## Einrichten (einmalig)
 
-8. `node --check config.js`, committen, pushen. Einmal selber testweise
-   anmelden, Mail prüfen, in der Team-Ansicht wieder abmelden.
+Diese Schritte macht Adrian selbst. Passwörter und Schlüssel tippt Claude nicht ein.
 
-Wird das Skript später geändert: `backend/deploy.sh` ausführen. Es prüft die
-Syntax, lädt Code.gs mit [clasp](https://github.com/google/clasp) hoch und
-aktualisiert die bestehende Web-App, die URL bleibt dieselbe. Einmalig nötig:
-`npm install -g @google/clasp`, `clasp login` mit dem Konto, dem das Skript
-gehört, und die Apps Script API unter
-<https://script.google.com/home/usersettings> einschalten. Script-ID steht in
-`backend/.clasp.json`, die Bereitstellungs-ID in `deploy.sh`.
+1. **Gmail erlauben:** Das Mail-Skript öffnen
+   (<https://script.google.com/d/12OZpeFppUdfvFUSvXb_rC7_BnOCFja4LAn-cuBupU6gqQ2gRohBCGCRf/edit>),
+   oben die Funktion `einrichten` wählen, ▶ **Ausführen** und die Berechtigung
+   «E-Mails in Ihrem Namen senden» erlauben.
+2. **Schlüssel für den Mailversand** erzeugen, zum Beispiel im Terminal mit
+   `openssl rand -hex 32`, und an zwei Orten eintragen:
+   - im Mail-Skript unter **Projekteinstellungen → Skripteigenschaften** als `MAIL_SCHLUESSEL`;
+   - bei Supabase unter **Edge Functions → Secrets** als `MAIL_SCHLUESSEL`.
+3. **Team-Passwort** bei Supabase unter **Edge Functions → Secrets** als
+   `TEAM_PASSWORT` eintragen (darf das bisherige sein).
+4. Claude kann danach testen, ob Mails rausgehen.
 
-Ohne clasp: **Bereitstellen → Bereitstellungen verwalten → Bearbeiten → Neue
-Version**.
+Die Adressen fürs Team stehen nicht im Code, sondern in der Datenbank
+(Tabelle `einstellungen`, Zeile `team_mails`, mit Komma getrennt). Ändern im
+Supabase-Dashboard unter **Table Editor → einstellungen**.
 
-## Die Blätter
+## Ändern am Code
 
-| Blatt | Inhalt |
-|---|---|
-| Anmeldungen | Eine Zeile pro Buchung. Die letzte Spalte enthält alle Daten und darf nicht von Hand geändert werden. |
-| Personen | Eine Zeile pro Person mit Alter, Einteilung, Kurtaxe und Nächten (1 = da). |
-| Übernachtungen | Wie im Abrechnungs-Excel: ID, Vorname, Nachname, pro Nacht Erw und Ju/Ki, darunter das Total. |
+- **Funktion:** `deno test --allow-read supabase/functions/anmeldung/` prüft
+  die Regeln gegen die alte Google-Version und `config.js`.
+  `supabase/tests/integration_test.ts` spielt den ganzen Ablauf gegen ein
+  lokales Postgres durch (Anleitung oben in der Datei). Hochladen mit der
+  Supabase-CLI (`supabase functions deploy anmeldung --no-verify-jwt`) oder
+  durch Claude.
+- **Lagerdaten jedes Jahr:** `config.js`, `supabase/functions/anmeldung/lager.ts`
+  und die Tabelle `public.lager` (von, Nächte) müssen zusammenpassen. Der Test
+  prüft das.
+- **Mail-Skript:** `backend/mail/deploy.sh` lädt es hoch, die Adresse bleibt gleich.
 
-Alle drei Blätter schreibt das Skript bei jeder Änderung neu. Korrekturen
-also auf der Anmeldeseite machen (Buchung öffnen und ändern), nicht im Sheet.
+## Vor dem Livegang
+
+[supabase/reset_vor_livegang.sql](supabase/reset_vor_livegang.sql) im
+Supabase-SQL-Editor ausführen: löscht alle Test-Anmeldungen, und die laufende
+Nummer (ID im Abrechnungs-Excel) beginnt wieder bei 1.
 
 ## Abrechnung
 
 In der Team-Ansicht unter «Für die Abrechnung»: **Übernachtungen kopieren**
 und im Abrechnungs-Excel im Blatt «Übernachtungen» auf A6 einfügen. Darunter
-stehen Bettwäsche-Sets und Kurtaxe-Nächte pro Familie für das Blatt
-«Abrechnung». Die Ausgaben (Einkäufe) gehören nicht hierher.
+stehen Bettwäsche-Sets und Kurtaxe-Nächte pro Familie für das Blatt «Abrechnung».
 
-## Ausprobieren ohne Sheet
+## Ausprobieren ohne Server
 
-Solange `modus: "simulation"` steht, bleibt alles im eigenen Browser. Die
-Seite zeigt einen Hinweis «Testbetrieb», die Mails erscheinen in der
-Team-Ansicht unter «Postfach». Dort gibt es auch Beispieldaten.
+Mit `modus: "simulation"` in `config.js` bleibt alles im eigenen Browser. Die
+Mails erscheinen in der Team-Ansicht unter «Postfach», dort gibt es auch
+Beispieldaten.
 
-## Grenzen und Einstellungen
+## Grenzen
 
-- **Mail-Kontingent:** Ein normales Google-Konto darf pro Tag Mails an etwa 100 Empfänger schicken. Jede Empfängerin zählt einzeln: Eine Anmeldung kostet 1 Mail an die Familie plus je 1 pro Adresse in `team`. Mit zwei Team-Adressen reicht das für rund 30 Anmeldungen pro Tag. Wird es knapp, lässt das Skript zuerst die Team-Kopien weg. Geht die Mail an die Familie nicht raus, zeigt die Seite die Buchungsnummer trotzdem an und bittet, sie zu notieren.
-- **`anmeldeschluss`** (oben in Code.gs, gleich wie in config.js): Danach nimmt das Skript keine neuen Anmeldungen mehr an. Ändern und Abmelden geht weiter.
-- **`vonHand`:** dieselben Zahlen wie `belegtProNacht` in config.js. Das Skript braucht sie, um die Warteliste richtig zu rechnen.
-- **`maxNeuProStunde`:** Schutz gegen Massen-Anmeldungen durch Bots (Standard 30 pro Stunde).
-- **Fehlversuche:** Nach 10 falschen Kombinationen von Buchungsnummer und Mail pro Adresse ist eine Stunde Pause. Für die Team-Ansicht gilt: 20 falsche Passwörter, dann 15 Minuten Pause.
-- **Wer ist angemeldet?** Wer eine Mailadresse ins Formular tippt, sieht, ob es dazu schon eine Anmeldung gibt («Mit dieser Mailadresse gibt es schon eine Anmeldung»). Das ist der Preis für «eine Buchung pro Mail». Die Buchungsnummer selbst geht immer nur an die Mailadresse, nie auf den Bildschirm.
+- **Mail-Kontingent:** Gmail erlaubt rund 100 Empfänger pro Tag. Wird es knapp, kommen die Team-Kopien später; Mails an Familien haben Vorrang.
+- **Mails kommen ein paar Sekunden nach der Bestätigung.** Geht eine auch nach 5 Versuchen nicht raus, steht sie in der Team-Ansicht unter «Mails, die nicht rausgingen».
+- **`anmeldeschluss`** in `lager.ts`: danach keine neuen Anmeldungen mehr, Ändern und Abmelden geht weiter.
+- **`maxNeuProStunde`:** höchstens 30 neue Anmeldungen pro Stunde (Schutz gegen Bots).
+- **Fehlversuche:** 10 falsche Kombinationen von Nummer und Mail pro Adresse, dann eine Stunde Pause. Team-Passwort: 20 Fehlversuche, dann 15 Minuten Pause.
+- **Wer ist angemeldet?** Wer eine Mailadresse ins Formular tippt, sieht, ob es dazu schon eine Anmeldung gibt. Das ist der Preis für «eine Buchung pro Mail». Die Nummer selbst geht immer nur an die Mailadresse.
 
 ## Datenschutz
 
-Die Seite und das Repo enthalten keine Anmeldedaten. Namen, Jahrgänge,
-Allergien und Mailadressen liegen nur im Google Sheet. Öffentlich abrufbar
-ist nur die Zahl der Belegten pro Nacht. Buchungsnummern sind zufällig, eine
-Buchung öffnet nur, wer Nummer und Mailadresse kennt.
+Seite und Repo enthalten keine Anmeldedaten. Namen, Alterskategorien,
+Allergien und Mailadressen liegen nur in der Datenbank in Zürich; mit dem
+öffentlichen Schlüssel in `config.js` lässt sich nur `belegung()` abrufen (Zahlen
+pro Nacht). Die Mailtexte gehen beim Versand durch das Google-Skript und Gmail.
+Buchungsnummern sind zufällig, eine Buchung öffnet nur, wer Nummer und
+Mailadresse kennt.

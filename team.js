@@ -12,8 +12,8 @@
 
   document.getElementById("tTitel").textContent = `Team-Ansicht ${C.titel}`;
   document.getElementById("tModus").textContent = S.modus === "simulation"
-    ? "Testbetrieb: Die Daten stammen aus diesem Browser. Echte Anmeldungen landen erst im Google Sheet, wenn es eingerichtet ist (BACKEND.md)."
-    : "Live aus dem Google Sheet.";
+    ? "Testbetrieb: Die Daten stammen aus diesem Browser. Echte Anmeldungen landen erst in der Datenbank, wenn sie eingerichtet ist (BACKEND.md)."
+    : "Live aus der Datenbank.";
 
   function el(tag, attrs, ...kids) {
     const e = document.createElement(tag);
@@ -35,17 +35,19 @@
   /* ---------- Laden ---------- */
 
   async function start() {
-    if (S.modus === "sheet") {
+    if (S.modus !== "simulation") {
       const pw = sessionStorage.getItem(PW_KEY);
       if (!pw) { anmelden(); return; }
       main.replaceChildren(el("p", { class: "t-laden", text: "Lade Anmeldungen …" }));
       const r = await S.alle(pw);
       if (!r.ok) {
         sessionStorage.removeItem(PW_KEY);
-        anmelden(r.grund === "passwort" ? "Das Passwort stimmt nicht." : "Das Google Sheet ist gerade nicht erreichbar.");
+        anmelden(r.grund === "passwort" ? "Das Passwort stimmt nicht."
+          : r.grund === "zu-viele-versuche" ? "Zu viele falsche Versuche. Versucht es in 15 Minuten nochmals."
+          : "Die Anmeldungen sind gerade nicht erreichbar.");
         return;
       }
-      zeigen(r.anmeldungen || [], []);
+      zeigen(r.anmeldungen || [], [], r.mailProbleme || []);
     } else {
       const r = await S.alle();
       zeigen(r.anmeldungen || [], r.mails || []);
@@ -56,7 +58,7 @@
     const pw = el("input", { type: "password", id: "pw", autocomplete: "current-password", required: true });
     const form = el("form", { class: "t-login anm-box" },
       el("h2", { text: "Team-Passwort" }),
-      el("p", { text: "Das Passwort steht im Google Sheet unter Erweiterungen → Apps Script → Projekteinstellungen → Skripteigenschaften." }),
+      el("p", { text: "Das Passwort hat Adrian. Es steht bei Supabase unter Edge Functions → Secrets (TEAM_PASSWORT)." }),
       el("div", { class: "fld" }, el("label", { for: "pw", class: "fld__label", text: "Passwort" }), pw),
       fehler ? el("p", { class: "fld__err", role: "alert", text: fehler }) : null,
       el("button", { class: "btn btn--primary", type: "submit", text: "Anmeldungen anzeigen" }));
@@ -71,7 +73,7 @@
 
   /* ---------- Anzeigen ---------- */
 
-  function zeigen(alle, mails) {
+  function zeigen(alle, mails, mailProbleme = []) {
     const aktiv = L.aktive(alle);
     const grund = L.grundBelegung();
     const pro = Array.from({ length: N }, () => ({ erw: 0, juki: 0, baby: 0, wl: 0 }));
@@ -99,15 +101,18 @@
       kennzahl(chf(L.round10(schaetzung)), "geschätzt total"),
       warteliste ? kennzahl(warteliste, "mit Warteliste", true) : null);
 
-    main.replaceChildren(
+    // replaceChildren macht aus null den Text «null», darum filtern.
+    main.replaceChildren(...[
       kz,
+      mailProbleme.length ? abschnitt("Mails, die nicht rausgingen", mailProblemListe(mailProbleme)) : null,
       abschnitt("Belegung pro Nacht", belegungTabelle(pro, grund)),
       abschnitt("Anmeldungen", anmeldungenListe(alle)),
       abschnitt("Essen und Wünsche", essenListe(aktiv)),
 
       abschnitt("Für die Abrechnung", exportBox(alle)),
       S.modus === "simulation" ? abschnitt("Postfach (Testbetrieb)", postfach(mails)) : null,
-      S.modus === "simulation" ? abschnitt("Testdaten", testdaten()) : null);
+      S.modus === "simulation" ? abschnitt("Testdaten", testdaten()) : null,
+    ].filter(Boolean));
   }
 
   const kennzahl = (wert, text, warn) =>
@@ -211,6 +216,14 @@
       mit.length ? liste(mit, "essen") : el("p", { class: "t-leer", text: "Keine Angaben." }),
       el("h3", { text: "Bemerkungen" }),
       bem.length ? liste(bem, "bemerkung") : el("p", { class: "t-leer", text: "Keine Bemerkungen." }));
+  }
+
+  // Mails, die auch nach mehreren Versuchen nicht rausgingen (Gmail-Fehler o. ä.).
+  function mailProblemListe(liste) {
+    return el("div", { class: "t-export" },
+      el("p", { class: "receipt__warn ok__warn", text: "Diese Mails konnten wir nicht verschicken. Schreibt den Leuten bitte selbst, zum Beispiel mit der Buchungsnummer." }),
+      el("ul", { class: "t-essen" }, liste.map((m) => el("li", {},
+        el("strong", { text: `${m.an}: ` }), `${m.betreff} (${fmtZeit(m.erstellt)})`))));
   }
 
   function exportBox(alle) {
