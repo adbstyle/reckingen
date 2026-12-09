@@ -3,7 +3,7 @@
 -- Die Adresse der Funktion steht in public.einstellungen (functions_url);
 -- solange sie leer ist, macht der Job nichts.
 create extension if not exists pg_cron;
-create extension if not exists pg_net;
+create extension if not exists pg_net with schema extensions;
 
 select cron.schedule(
   'mails-nachholen',
