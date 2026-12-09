@@ -253,6 +253,7 @@
     const aktionen = el("div", { class: "anm-aktionen" },
       verbindlich,
       senden,
+      el("p", { class: "fine anm-status", id: "anmStatus", role: "status", "aria-live": "polite" }),
       st.modus === "aendern"
         ? el("button", { type: "button", class: "linkbtn linkbtn--danger", text: "Ganze Anmeldung abmelden", onclick: abmeldenFragen })
         : null);
@@ -641,21 +642,31 @@
     if (f.length) { fehlerZeigen(f); return; }
     $("#anmFehler").hidden = true;
     const btn = $("#anmSenden");
+    const status = $("#anmStatus");
     const label = btn.textContent;
     sendet = true;
+    const formEl = $("#anmForm");
+    formEl.classList.add("is-sendet");
     btn.setAttribute("aria-disabled", "true");
-    btn.textContent = "Wird gesendet …";
+    btn.classList.add("is-busy");
+    btn.textContent = "Wird gespeichert …";
+    if (status) status.textContent = "Wir speichern eure Angaben und schicken die Mail. Das dauert ein paar Sekunden, bitte Seite offen lassen.";
+    const spaet = setTimeout(() => { if (status) status.textContent = "Dauert etwas länger als sonst. Bitte nicht nochmals klicken, wir sind dran."; }, 8000);
     const d = daten();
     const r = await S.senden(d, st.modus === "aendern" ? st.nummer : null);
+    clearTimeout(spaet);
     sendet = false;
+    formEl.classList.remove("is-sendet");
     btn.removeAttribute("aria-disabled");
+    btn.classList.remove("is-busy");
     btn.textContent = label;
+    if (status) status.textContent = "";
 
     if (r && r.ok) {
       entwurfLoeschen();
       if (Array.isArray(r.warteliste)) d.warteliste = r.warteliste;
-      await belegungNeu();
       zeigeBestaetigung(r.nummer, d, r.neu, r);
+      belegungNeu();
       return;
     }
     if (r && r.grund === "mail-vorhanden") { zeigeMailVorhanden(d.kontakt.mail, r.simMail); return; }

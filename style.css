@@ -194,6 +194,13 @@ a { color: var(--berry); }
 }
 .btn:active { transform: translateY(1px); }
 .btn[aria-disabled="true"] { opacity: 0.5; cursor: default; }
+.btn.is-busy { opacity: 1; cursor: progress; display: inline-flex; align-items: center; justify-content: center; gap: 0.6em; }
+.btn.is-busy::before { content: ""; width: 1em; height: 1em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: dreh 0.8s linear infinite; }
+@keyframes dreh { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .btn.is-busy::before { animation-duration: 2.4s; } }
+form.is-sendet .pers, form.is-sendet .fld, form.is-sendet fieldset { opacity: 0.55; pointer-events: none; transition: opacity 0.2s; }
+.anm-status { margin: 0.6rem 0 0; font-weight: 600; }
+.anm-status:empty { display: none; }
 
 .btn--primary { background: var(--sun); color: var(--ink); }
 .btn--primary:hover { background: #F6C463; }
